@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 
 """Run Sterion in your local environment. This is the default executable `sterion`."""
-# Read this first: https://mini-swe-agent.com/latest/usage/mini/  (usage)
+# Read this first: https://github.com/yashwanthanands/sterion-agent/blob/main/docs/usage/sterion.md  (usage)
 
 import os
 from pathlib import Path
@@ -26,7 +26,7 @@ DEFAULT_OUTPUT_FILE = global_config_dir / "last_sterion_run.traj.json"
 _HELP_TEXT = """Run Sterion in your local environment.
 
 [not dim]
-More information about the usage: [bold green]https://mini-swe-agent.com/latest/usage/mini/[/bold green]
+More information about the usage: [bold green]https://github.com/yashwanthanands/sterion-agent/blob/main/docs/usage/sterion.md[/bold green]
 [/not dim]
 """
 

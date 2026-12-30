@@ -30,7 +30,7 @@ class LitellmModelConfig(BaseModel):
     model_kwargs: dict[str, Any] = {}
     """Additional arguments passed to the API."""
     litellm_model_registry: Path | str | None = os.getenv("LITELLM_MODEL_REGISTRY_PATH")
-    """Model registry for cost tracking and model metadata. See the local model guide (https://mini-swe-agent.com/latest/models/local_models/) for more details."""
+    """Model registry for cost tracking and model metadata. See the local model guide (https://github.com/yashwanthanands/sterion-agent/blob/main/docs/models/local_models.md) for more details."""
     context_window: int | None = None
     """Max input tokens (used for context management). Looked up in LiteLLM's model registry if not set."""
     set_cache_control: Literal["default_end"] | None = None

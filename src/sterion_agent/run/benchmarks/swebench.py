@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 
 """Run Sterion on SWE-bench instances in batch mode."""
-# Read this first: https://mini-swe-agent.com/latest/usage/swebench/  (usage docs)
+# Read this first: https://github.com/yashwanthanands/sterion-agent/blob/main/docs/usage/swebench.md  (usage docs)
 
 import concurrent.futures
 import json
@@ -28,7 +28,7 @@ from sterion_agent.utils.serialize import UNSET, recursive_merge
 _HELP_TEXT = """Run Sterion on SWEBench instances.
 
 [not dim]
-More information about the usage: [bold green]https://mini-swe-agent.com/latest/usage/swebench/[/bold green]
+More information about the usage: [bold green]https://github.com/yashwanthanands/sterion-agent/blob/main/docs/usage/swebench.md[/bold green]
 [/not dim]
 """
 

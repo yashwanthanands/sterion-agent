@@ -19,8 +19,6 @@ class GlobalModelStats:
         self._lock = threading.Lock()
         self.cost_limit = float(os.getenv("STERION_GLOBAL_COST_LIMIT", "0"))
         self.call_limit = int(os.getenv("STERION_GLOBAL_CALL_LIMIT", "0"))
-        if (self.cost_limit > 0 or self.call_limit > 0) and not os.getenv("STERION_SILENT_STARTUP"):
-            print(f"Global cost/call limit: ${self.cost_limit:.4f} / {self.call_limit}")
 
     def add(self, cost: float) -> None:
         """Add a model call with its cost, checking limits."""

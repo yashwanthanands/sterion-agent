@@ -140,48 +140,25 @@ class TestGetModel:
 
 
 class TestGlobalModelStats:
-    def test_prints_cost_limit_when_set(self, capsys):
-        """Test that cost limit is printed when STERION_GLOBAL_COST_LIMIT is set."""
-        with patch.dict(os.environ, {"STERION_GLOBAL_COST_LIMIT": "5.5"}, clear=True):
-            GlobalModelStats()
-            captured = capsys.readouterr()
-            assert "Global cost/call limit: $5.5000 / 0" in captured.out
-
-    def test_prints_call_limit_when_set(self, capsys):
-        """Test that call limit is printed when STERION_GLOBAL_CALL_LIMIT is set."""
-        with patch.dict(os.environ, {"STERION_GLOBAL_CALL_LIMIT": "10"}, clear=True):
-            GlobalModelStats()
-            captured = capsys.readouterr()
-            assert "Global cost/call limit: $0.0000 / 10" in captured.out
-
-    def test_prints_both_limits_when_both_set(self, capsys):
-        """Test that both limits are printed when both environment variables are set."""
-        with patch.dict(os.environ, {"STERION_GLOBAL_COST_LIMIT": "2.5", "STERION_GLOBAL_CALL_LIMIT": "5"}, clear=True):
-            GlobalModelStats()
-            captured = capsys.readouterr()
-            assert "Global cost/call limit: $2.5000 / 5" in captured.out
-
-    def test_no_print_when_silent_startup_set(self, capsys):
-        """Test that limits are not printed when STERION_SILENT_STARTUP is set."""
-        with patch.dict(
-            os.environ,
-            {"STERION_GLOBAL_COST_LIMIT": "5.0", "STERION_GLOBAL_CALL_LIMIT": "10", "STERION_SILENT_STARTUP": "1"},
-            clear=True,
-        ):
-            GlobalModelStats()
-            captured = capsys.readouterr()
-            assert "Global cost/call limit" not in captured.out
-
-    def test_no_print_when_no_limits_set(self, capsys):
-        """Test that nothing is printed when no limits are set."""
-        with patch.dict(os.environ, {}, clear=True):
-            GlobalModelStats()
-            captured = capsys.readouterr()
-            assert "Global cost/call limit" not in captured.out
-
-    def test_no_print_when_limits_are_zero(self, capsys):
-        """Test that nothing is printed when limits are explicitly set to zero."""
-        with patch.dict(os.environ, {"STERION_GLOBAL_COST_LIMIT": "0", "STERION_GLOBAL_CALL_LIMIT": "0"}, clear=True):
-            GlobalModelStats()
-            captured = capsys.readouterr()
-            assert "Global cost/call limit" not in captured.out
+    @pytest.mark.parametrize(
+        ("env", "cost", "calls"),
+        [
+            ({"STERION_GLOBAL_COST_LIMIT": "5.5"}, 5.5, 0),
+            ({"STERION_GLOBAL_CALL_LIMIT": "10"}, 0.0, 10),
+            ({"STERION_GLOBAL_COST_LIMIT": "2.5", "STERION_GLOBAL_CALL_LIMIT": "5"}, 2.5, 5),
+            (
+                {"STERION_GLOBAL_COST_LIMIT": "5.0", "STERION_GLOBAL_CALL_LIMIT": "10", "STERION_SILENT_STARTUP": "1"},
+                5.0,
+                10,
+            ),
+            ({}, 0.0, 0),
+            ({"STERION_GLOBAL_COST_LIMIT": "0", "STERION_GLOBAL_CALL_LIMIT": "0"}, 0.0, 0),
+        ],
+    )
+    def test_limits_are_configured_without_output(self, capsys, env, cost, calls):
+        with patch.dict(os.environ, env, clear=True):
+            stats = GlobalModelStats()
+            assert stats.cost_limit == cost
+            assert stats.call_limit == calls
+        captured = capsys.readouterr()
+        assert captured.out == captured.err == ""

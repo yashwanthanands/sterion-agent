@@ -10,7 +10,7 @@ from importlib import import_module
 
 from rich.console import Console
 
-from sterion_agent.run.utilities.config import print_startup_banner, warn_legacy_config
+from sterion_agent.run.utilities.config import print_model_limits, print_startup_banner, warn_legacy_config
 
 subcommands = [
     ("sterion_agent.run.utilities.config", ["config"], "Manage the global config file"),
@@ -44,6 +44,8 @@ def main():
 
     for module_path, aliases, _ in subcommands:
         if args[0] in aliases:
+            if module_path.startswith("sterion_agent.run.benchmarks."):
+                print_model_limits()
             return import_module(module_path).app(args[1:], prog_name=f"sterion-extra {aliases[0]}")
 
     return Console().print(get_docstring())

@@ -8,13 +8,14 @@ body:
     label: Describe the bug
     description: >
       A clear and concise description of what the bug is.
-      Please copy as much as possible from the output, in particular any error message.
+      Include only the relevant, sanitised error messages and output.
       Any hint about how to reproduce your issue will help us help you!
       Please also include your operating system where relevant.
       Markdown formatting is appreciated 😉
 
       Hint: The full history of your last `sterion` run is saved to your global config directory.
-      Including it helps us understand the issue.
+      Do not attach the full trajectory. This repository is public; remove API keys, credentials,
+      confidential code, prompts, personal data and internal system details before sharing any excerpts.
   validations:
     required: true
 - type: markdown

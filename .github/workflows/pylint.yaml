@@ -1,8 +1,5 @@
 name: Pylint
 
-env:
-  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
 on:
   push:
     branches:
@@ -27,6 +24,9 @@ on:
       - '.github/workflows/release.yaml'
       - '.github/workflows/pytest.yaml'
 
+permissions:
+  contents: read
+
 jobs:
   pylint:
     runs-on: ubuntu-latest
@@ -36,16 +36,14 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
-      - name: Install uv
-        run: |
-          curl -LsSf https://astral.sh/uv/install.sh | sh
       - name: Install dependencies
         run: |
-            uv pip install --python ${Python_ROOT_DIR} -e '.[full]'
-            uv pip install --python ${Python_ROOT_DIR} pylint
+          python -m pip install -e '.[full]' pylint
       - name: Run pylint (fail only on errors)
         run: |
           # Run pylint with errors-only flag to only fail on real errors (E and F level)

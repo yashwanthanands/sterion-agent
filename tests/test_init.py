@@ -20,6 +20,8 @@ def _isolated_env(tmp_path):
         STERION_SILENT_STARTUP="",
         STERION_GLOBAL_CONFIG_DIR=str(tmp_path / "sterion"),
         STERION_CONFIGURED="true",
+        STERION_GLOBAL_COST_LIMIT="0",
+        STERION_GLOBAL_CALL_LIMIT="0",
     )
     return env
 
@@ -27,7 +29,9 @@ def _isolated_env(tmp_path):
 def test_library_import_is_silent_even_with_legacy_config(tmp_path):
     """No banner or warning on library import, including non-UTF8 consoles."""
     env = _isolated_env(tmp_path) | {"MSWEA_MODEL_NAME": "legacy-model"}
-    result = subprocess.run([sys.executable, "-c", "import sterion_agent"], capture_output=True, text=True, encoding="cp1252", env=env)
+    result = subprocess.run(
+        [sys.executable, "-c", "import sterion_agent"], capture_output=True, text=True, encoding="cp1252", env=env
+    )
     assert result.returncode == 0, result.stderr
     assert result.stdout == result.stderr == ""
 
@@ -44,12 +48,18 @@ def test_cli_banner_respects_silent_startup(tmp_path, command):
     env = _isolated_env(tmp_path)
     normal = subprocess.run(command, capture_output=True, text=True, encoding="cp1252", env=env, timeout=20)
     silent = subprocess.run(
-        command, capture_output=True, text=True, encoding="cp1252", env=env | {"STERION_SILENT_STARTUP": "1"}, timeout=20
+        command,
+        capture_output=True,
+        text=True,
+        encoding="cp1252",
+        env=env | {"STERION_SILENT_STARTUP": "1"},
+        timeout=20,
     )
     assert normal.returncode == silent.returncode == 0
     assert normal.stdout.count("S T E R I O N") == 1
     assert "0.1.0" in normal.stdout
     assert "S T E R I O N" not in silent.stdout
+    assert "Global cost/call limit" not in normal.stdout + silent.stdout
     assert "Legacy mini-SWE-agent configuration" not in normal.stderr + silent.stderr
 
 
@@ -131,3 +141,56 @@ def test_cli_legacy_warning_with_silent_banner(tmp_path, command):
     assert result.stderr.count("Legacy mini-SWE-agent configuration") == 1
     assert "v2_migration.md" in result.stderr
     assert "legacy-model" not in result.stderr
+
+
+def test_model_import_is_silent_with_limits(tmp_path):
+    env = _isolated_env(tmp_path) | {"STERION_GLOBAL_COST_LIMIT": "2.5", "STERION_GLOBAL_CALL_LIMIT": "5"}
+    result = subprocess.run(
+        [sys.executable, "-c", "import sterion_agent.models"],
+        capture_output=True,
+        text=True,
+        encoding="cp1252",
+        env=env,
+        timeout=20,
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == result.stderr == ""
+
+
+@pytest.mark.parametrize(
+    ("command",),  # noqa: PT006
+    [
+        (["sterion", "--help"],),
+        ([sys.executable, "-m", "sterion_agent", "--help"],),
+        (["sterion-extra", "swebench", "--help"],),
+    ],
+)
+def test_cli_model_limits_follow_silent_startup(tmp_path, command):
+    env = _isolated_env(tmp_path) | {"STERION_GLOBAL_COST_LIMIT": "2.5", "STERION_GLOBAL_CALL_LIMIT": "5"}
+    normal = subprocess.run(command, capture_output=True, text=True, encoding="cp1252", env=env, timeout=20)
+    silent = subprocess.run(
+        command,
+        capture_output=True,
+        text=True,
+        encoding="cp1252",
+        env=env | {"STERION_SILENT_STARTUP": "1"},
+        timeout=20,
+    )
+    assert normal.returncode == silent.returncode == 0
+    assert normal.stdout.count("Global cost/call limit: $2.5000 / 5") == 1
+    assert "Global cost/call limit" not in silent.stdout
+    assert "Global cost/call limit" not in normal.stderr + silent.stderr
+
+
+def test_extra_config_help_works_with_invalid_model_limits(tmp_path):
+    env = _isolated_env(tmp_path) | {"STERION_GLOBAL_COST_LIMIT": "invalid"}
+    result = subprocess.run(
+        ["sterion-extra", "config", "--help"],
+        capture_output=True,
+        text=True,
+        encoding="cp1252",
+        env=env,
+        timeout=20,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "Global cost/call limit" not in result.stdout

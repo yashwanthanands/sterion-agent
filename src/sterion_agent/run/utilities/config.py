@@ -43,6 +43,17 @@ def print_startup_banner():
         )
 
 
+def print_model_limits():
+    if os.getenv("STERION_SILENT_STARTUP"):
+        return
+    from sterion_agent.models import GLOBAL_MODEL_STATS
+
+    if GLOBAL_MODEL_STATS.cost_limit > 0 or GLOBAL_MODEL_STATS.call_limit > 0:
+        console.print(
+            f"Global cost/call limit: ${GLOBAL_MODEL_STATS.cost_limit:.4f} / {GLOBAL_MODEL_STATS.call_limit}"
+        )
+
+
 def warn_legacy_config():
     global _legacy_config_warned
     if _legacy_config_warned:

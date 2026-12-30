@@ -14,7 +14,7 @@
 ## Setting global configuration
 
 All global configuration can be either set as environment variables, or in the `.env` file (the exact location is printed when you run `sterion`).
-Environment variables take precedence over variables set in the `.env` file. Importing the package as a library does not print a startup banner. Set `STERION_SILENT_STARTUP=1` to hide the CLI banner; the legacy-configuration warning is separate and goes to stderr.
+Environment variables take precedence over variables set in the `.env` file. Importing the package as a library does not print a startup banner. Configured global cost and call limits are printed by the coding and benchmark CLIs, not by library imports. Set `STERION_SILENT_STARTUP=1` to hide the CLI banner and limit summary; the legacy-configuration warning is separate and goes to stderr.
 
 We provide several helper functions to update the global configuration.
 

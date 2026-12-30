@@ -25,7 +25,7 @@ The package is installed from source during this POC; public registry publicatio
 The default configuration directory is `~/.sterion`. Set `STERION_GLOBAL_CONFIG_DIR` to override it. The setup utility writes model configuration to `.env` inside that directory. Configure only approved models and credentials; do not commit API keys.
 
 ```bash
-sterion-extra config set STERION_MODEL_NAME <provider/model>
+sterion-extra config set STERION_MODEL_NAME "azure/your-deployment-name"
 sterion -c sterion.yaml --task "Review the project structure"
 ```
 

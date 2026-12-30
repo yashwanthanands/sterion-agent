@@ -2,12 +2,12 @@ import json
 
 import pytest
 
-from minisweagent.models.extra.roulette import RouletteModel
-from minisweagent.models.litellm_model import LitellmModel
-from minisweagent.models.openrouter_model import OpenRouterModel
-from minisweagent.models.portkey_model import PortkeyModel
-from minisweagent.models.portkey_response_model import PortkeyResponseAPIModel
-from minisweagent.models.requesty_model import RequestyModel
+from sterion_agent.models.extra.roulette import RouletteModel
+from sterion_agent.models.litellm_model import LitellmModel
+from sterion_agent.models.openrouter_model import OpenRouterModel
+from sterion_agent.models.portkey_model import PortkeyModel
+from sterion_agent.models.portkey_response_model import PortkeyResponseAPIModel
+from sterion_agent.models.requesty_model import RequestyModel
 
 PORTKEY_KWARGS = {"model_name": "@provider/model", "litellm_model_name_override": "mswea-test-model"}
 
@@ -58,7 +58,7 @@ def test_roulette_context_window():
         {"model_name": "a", "model_class": "deterministic", "outputs": [], "context_window": 300},
         {
             "model_name": "b",
-            "model_class": "minisweagent.models.test_models.DeterministicResponseAPIToolcallModel",
+            "model_class": "sterion_agent.models.test_models.DeterministicResponseAPIToolcallModel",
             "outputs": [],
         },
     ]

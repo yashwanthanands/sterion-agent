@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 import yaml
 
-from minisweagent import package_dir
-from minisweagent.run.benchmarks.swebench import DATASET_MAPPING
+from sterion_agent import package_dir
+from sterion_agent.run.benchmarks.swebench import DATASET_MAPPING
 
 INSTANCE_ID = "example__repo.abc.combine_file__task"
 
@@ -63,7 +63,7 @@ def _run_benchmark(
         [
             sys.executable,
             "-m",
-            f"minisweagent.run.benchmarks.{runner}",
+            f"sterion_agent.run.benchmarks.{runner}",
             "--subset",
             subset,
             "--split",

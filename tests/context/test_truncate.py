@@ -1,11 +1,11 @@
 import pytest
 
-from minisweagent.agents.default import DefaultAgent
-from minisweagent.context import get_context_manager
-from minisweagent.context._utils import estimate_tokens
-from minisweagent.context.truncate import find_truncation_start
-from minisweagent.environments.local import LocalEnvironment
-from minisweagent.models.litellm_model import LitellmModel
+from sterion_agent.agents.default import DefaultAgent
+from sterion_agent.context import get_context_manager
+from sterion_agent.context._utils import estimate_tokens
+from sterion_agent.context.truncate import find_truncation_start
+from sterion_agent.environments.local import LocalEnvironment
+from sterion_agent.models.litellm_model import LitellmModel
 from tests.context.conftest import SUBMIT, make_model
 
 

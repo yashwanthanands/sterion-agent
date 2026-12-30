@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from minisweagent.models.test_models import DeterministicToolcallModel, make_toolcall_output
+from sterion_agent.models.test_models import DeterministicToolcallModel, make_toolcall_output
 
 SUBMIT = "echo 'COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT'"
 
@@ -30,4 +30,4 @@ def make_model(commands_and_tokens: list[tuple[str, int]]) -> RecordingToolcallM
 
 @pytest.fixture
 def agent_config():
-    return yaml.safe_load(Path("src/minisweagent/config/mini.yaml").read_text())["agent"] | {"cost_limit": 0}
+    return yaml.safe_load(Path("src/sterion_agent/config/sterion.yaml").read_text())["agent"] | {"cost_limit": 0}

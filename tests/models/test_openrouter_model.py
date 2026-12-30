@@ -3,7 +3,7 @@ from unittest.mock import patch
 import pytest
 from tenacity import Retrying, stop_after_attempt, wait_none
 
-from minisweagent.models.openrouter_model import OpenRouterAPIError, OpenRouterModel
+from sterion_agent.models.openrouter_model import OpenRouterAPIError, OpenRouterModel
 
 
 @pytest.mark.parametrize(
@@ -42,7 +42,7 @@ def test_openrouter_model_retries_invalid_chat_completion() -> None:
     with (
         patch.object(model, "_query", side_effect=[{"error": {"message": "temporary error"}}, valid_response]) as query,
         patch(
-            "minisweagent.models.openrouter_model.retry",
+            "sterion_agent.models.openrouter_model.retry",
             return_value=Retrying(stop=stop_after_attempt(2), wait=wait_none(), reraise=True),
         ),
     ):

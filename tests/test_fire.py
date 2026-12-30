@@ -47,11 +47,11 @@ requires_requesty = pytest.mark.skipif(not os.environ.get("REQUESTY_API_KEY"), r
 
 
 def run_mini_command(extra_options: list[str]) -> subprocess.CompletedProcess:
-    """Run the mini command with the given extra options."""
+    """Run the sterion command with the given extra options."""
     cmd = [
         sys.executable,
         "-m",
-        "minisweagent",
+        "sterion_agent",
         "--exit-immediately",
         "-y",
         "--cost-limit",
@@ -74,7 +74,7 @@ def run_mini_command(extra_options: list[str]) -> subprocess.CompletedProcess:
 def test_litellm_textbased():
     """Test with litellm_textbased model class."""
     result = run_mini_command(
-        ["--model", "openai/gpt-5-mini", "--model-class", "litellm_textbased", "-c", "mini_textbased"]
+        ["--model", "openai/gpt-5-mini", "--model-class", "litellm_textbased", "-c", "sterion_textbased"]
     )
     assert result.returncode == 0
 
@@ -89,7 +89,7 @@ def test_litellm_toolcall():
 @requires_openai
 def test_litellm_toolcall_explicit():
     """Test with litellm_toolcall model class."""
-    result = run_mini_command(["--model", "openai/gpt-5.2", "--model-class", "litellm", "-c", "mini"])
+    result = run_mini_command(["--model", "openai/gpt-5.2", "--model-class", "litellm", "-c", "sterion"])
     assert result.returncode == 0
 
 
@@ -109,7 +109,7 @@ def test_litellm_response_toolcall():
 def test_openrouter_textbased():
     """Test with openrouter_textbased model class."""
     result = run_mini_command(
-        ["--model", "anthropic/claude-sonnet-4", "--model-class", "openrouter_textbased", "-c", "mini_textbased"]
+        ["--model", "anthropic/claude-sonnet-4", "--model-class", "openrouter_textbased", "-c", "sterion_textbased"]
     )
     assert result.returncode == 0
 

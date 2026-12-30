@@ -2,7 +2,7 @@ import subprocess
 
 import pytest
 
-from minisweagent.environments.extra.swerex_docker import SwerexDockerEnvironment
+from sterion_agent.environments.extra.swerex_docker import SwerexDockerEnvironment
 
 
 def _is_docker_available():

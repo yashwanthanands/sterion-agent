@@ -91,8 +91,12 @@ def main(
     })
     config = recursive_merge(*configs)
 
+    console.print(f"Model: {config.get('model', {}).get('model_name') or os.getenv('STERION_MODEL_NAME', 'not configured')}", markup=False)
+    console.print(f"Workspace: {Path.cwd()}", markup=False)
+    console.print(f"Execution mode: {config.get('agent', {}).get('mode', 'confirm')}", markup=False)
+
     if (run_task := config.get("run", {}).get("task", UNSET)) is UNSET:
-        console.print("[bold yellow]What do you want to do?")
+        console.print("[bold yellow]What would you like to work on?")
         run_task = _multiline_prompt()
         console.print("[bold green]Got that, thanks![/bold green]")
 

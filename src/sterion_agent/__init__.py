@@ -28,8 +28,9 @@ global_config_file = Path(global_config_dir) / ".env"
 
 if not os.getenv("STERION_SILENT_STARTUP"):
     Console().print(
-        f"This is [bold green]Sterion[/bold green] version [bold green]{__version__}[/bold green].\n"
-        f"Loading global config from [bold green]'{global_config_file}'[/bold green]",
+        f"[bold red]S T E R I O N[/bold red]  [bold]{__version__}[/bold]\n"
+        f"Enterprise AI Coding Agent\n"
+        f"Loading configuration from [bold green]'{global_config_file}'[/bold green]",
     )
 dotenv.load_dotenv(dotenv_path=global_config_file)
 

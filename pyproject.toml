@@ -87,7 +87,7 @@ Repository = "https://github.com/yashwanthanands/sterion-agent"
 "Bug Tracker" = "https://github.com/yashwanthanands/sterion-agent/issues"
 
 [project.scripts]
-sterion = "sterion_agent.run.sterion:app"
+sterion = "sterion_agent.run.sterion:cli"
 sterion-extra = "sterion_agent.run.utilities.sterion_extra:main"
 
 [tool.setuptools]

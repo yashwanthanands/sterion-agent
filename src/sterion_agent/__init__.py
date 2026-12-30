@@ -15,7 +15,6 @@ from pathlib import Path
 from typing import Any, Protocol
 
 import dotenv
-from rich.console import Console
 
 from sterion_agent.utils.log import logger
 
@@ -26,12 +25,6 @@ global_config_dir = Path(os.getenv("STERION_GLOBAL_CONFIG_DIR") or Path.home() /
 global_config_dir.mkdir(parents=True, exist_ok=True)
 global_config_file = Path(global_config_dir) / ".env"
 
-if not os.getenv("STERION_SILENT_STARTUP"):
-    Console().print(
-        f"[bold red]S T E R I O N[/bold red]  [bold]{__version__}[/bold]\n"
-        f"Enterprise AI Coding Agent\n"
-        f"Loading configuration from [bold green]'{global_config_file}'[/bold green]",
-    )
 dotenv.load_dotenv(dotenv_path=global_config_file)
 
 

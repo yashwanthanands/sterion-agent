@@ -9,13 +9,14 @@ It is located at [bold green]{global_config_file}[/bold green].
 
 import os
 import subprocess
+from pathlib import Path
 
 from dotenv import load_dotenv, set_key, unset_key
 from rich.console import Console
 from rich.rule import Rule
 from typer import Argument, Typer
 
-from sterion_agent import global_config_file
+from sterion_agent import __version__, global_config_file
 
 
 def _reload_config():
@@ -29,6 +30,34 @@ app = Typer(
     add_completion=False,
 )
 console = Console(highlight=False)
+_legacy_config_warned = False
+
+
+def print_startup_banner():
+    if not os.getenv("STERION_SILENT_STARTUP"):
+        console.print(
+            f"[bold red]S T E R I O N[/bold red]  [bold]{__version__}[/bold]\n"
+            f"Enterprise AI Coding Agent\n"
+            f"Loading configuration from [bold green]'{global_config_file}'[/bold green]"
+        )
+
+
+def warn_legacy_config():
+    global _legacy_config_warned
+    if _legacy_config_warned:
+        return
+    if (Path.home() / ".config" / "mini-swe-agent").exists() or any(
+        key.startswith("MSWEA_") for key in os.environ
+    ):
+        Console(stderr=True).print(
+            "Warning: Legacy mini-SWE-agent configuration (~/.config/mini-swe-agent or MSWEA_* "
+            "environment variables) is no longer read. See "
+            "https://github.com/yashwanthanands/sterion-agent/blob/main/docs/advanced/v2_migration.md",
+            style="yellow",
+            markup=False,
+            soft_wrap=True,
+        )
+        _legacy_config_warned = True
 
 
 _SETUP_HELP = """To get started, we need to set up your global config file.
@@ -60,6 +89,7 @@ def prompt(*args, **kwargs):
 
 
 def configure_if_first_time():
+    warn_legacy_config()
     if not os.getenv("STERION_CONFIGURED"):
         console.print(Rule())
         setup()

@@ -16,7 +16,7 @@ from sterion_agent.agents.utils.prompt_user import _multiline_prompt
 from sterion_agent.config import builtin_config_dir, get_config_from_spec
 from sterion_agent.environments import get_environment
 from sterion_agent.models import get_model
-from sterion_agent.run.utilities.config import configure_if_first_time
+from sterion_agent.run.utilities.config import configure_if_first_time, print_startup_banner, warn_legacy_config
 from sterion_agent.utils.serialize import UNSET, recursive_merge
 
 DEFAULT_CONFIG_FILE = Path(os.getenv("STERION_CONFIG_PATH", builtin_config_dir / "sterion.yaml"))
@@ -109,5 +109,11 @@ def main(
     return agent
 
 
-if __name__ == "__main__":
+def cli():
+    print_startup_banner()
+    warn_legacy_config()
     app()
+
+
+if __name__ == "__main__":
+    cli()

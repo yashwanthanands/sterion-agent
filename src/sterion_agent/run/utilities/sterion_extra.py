@@ -10,6 +10,8 @@ from importlib import import_module
 
 from rich.console import Console
 
+from sterion_agent.run.utilities.config import print_startup_banner, warn_legacy_config
+
 subcommands = [
     ("sterion_agent.run.utilities.config", ["config"], "Manage the global config file"),
     ("sterion_agent.run.utilities.inspector", ["inspect", "i", "inspector"], "Run inspector (browse trajectories)"),
@@ -33,6 +35,8 @@ def get_docstring() -> str:
 
 
 def main():
+    print_startup_banner()
+    warn_legacy_config()
     args = sys.argv[1:]
 
     if len(args) == 0 or len(args) == 1 and args[0] in ["-h", "--help"]:

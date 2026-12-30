@@ -53,7 +53,10 @@ def test_cli_banner_respects_silent_startup(tmp_path, command):
     assert "Legacy mini-SWE-agent configuration" not in normal.stderr + silent.stderr
 
 
-@pytest.mark.parametrize(("source",), [("directory",), ("environment",), ("both",)])  # noqa: PT006
+@pytest.mark.parametrize(
+    ("source",),  # noqa: PT006
+    [("directory",), ("platform",), ("environment",), ("both",), ("all",)],
+)
 def test_legacy_config_warns_once_without_migrating(tmp_path, monkeypatch, capsys, source):
     monkeypatch.setattr(config, "_legacy_config_warned", False)
     monkeypatch.setattr(config.Path, "home", lambda: tmp_path)
@@ -62,10 +65,20 @@ def test_legacy_config_warns_once_without_migrating(tmp_path, monkeypatch, capsy
         if key.startswith("MSWEA_"):
             monkeypatch.delenv(key)
     legacy_dir = tmp_path / ".config" / "mini-swe-agent"
-    if source in ("directory", "both"):
+    platform_dir = tmp_path / "custom-platform-config" / "mini-swe-agent"
+
+    def fake_user_config_dir(appname):
+        assert appname == "mini-swe-agent"
+        return str(platform_dir)
+
+    monkeypatch.setattr(config, "user_config_dir", fake_user_config_dir)
+    if source in ("directory", "both", "all"):
         legacy_dir.mkdir(parents=True)
         (legacy_dir / ".env").write_text("MSWEA_MODEL_NAME=legacy-file-model\n")
-    if source in ("environment", "both"):
+    if source in ("platform", "all"):
+        platform_dir.mkdir(parents=True)
+        (platform_dir / ".env").write_text("MSWEA_MODEL_NAME=platform-file-model\n")
+    if source in ("environment", "both", "all"):
         monkeypatch.setenv("MSWEA_MODEL_NAME", "legacy-env-model")
     new_config = tmp_path / "sterion" / ".env"
     monkeypatch.setattr(config, "global_config_file", new_config)
@@ -74,12 +87,39 @@ def test_legacy_config_warns_once_without_migrating(tmp_path, monkeypatch, capsy
     config.configure_if_first_time()
 
     output = capsys.readouterr()
+    assert output.out == ""
     assert output.err.count("Legacy mini-SWE-agent configuration") == 1
     assert "v2_migration.md" in output.err
     assert "legacy-file-model" not in output.err and "legacy-env-model" not in output.err
+    assert "platform-file-model" not in output.err
+    assert str(platform_dir) not in output.err
     assert not new_config.exists()
-    if source in ("directory", "both"):
+    if source in ("directory", "both", "all"):
         assert (legacy_dir / ".env").read_text() == "MSWEA_MODEL_NAME=legacy-file-model\n"
+    if source in ("platform", "all"):
+        assert (platform_dir / ".env").read_text() == "MSWEA_MODEL_NAME=platform-file-model\n"
+
+
+def test_no_legacy_config_stays_quiet_until_platform_dir_exists(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(config, "_legacy_config_warned", False)
+    monkeypatch.setattr(config.Path, "home", lambda: tmp_path)
+    for key in list(os.environ):
+        if key.startswith("MSWEA_"):
+            monkeypatch.delenv(key)
+    platform_dir = tmp_path / "platform-config"
+    monkeypatch.setattr(config, "user_config_dir", lambda appname: str(platform_dir))
+
+    config.warn_legacy_config()
+    output = capsys.readouterr()
+    assert output.out == output.err == ""
+    assert not platform_dir.exists()
+
+    platform_dir.mkdir()
+    config.warn_legacy_config()
+    config.warn_legacy_config()
+    output = capsys.readouterr()
+    assert output.out == ""
+    assert output.err.count("Legacy mini-SWE-agent configuration") == 1
 
 
 @pytest.mark.parametrize(("command",), [(["sterion", "--help"],), (["sterion-extra", "--help"],)])  # noqa: PT006

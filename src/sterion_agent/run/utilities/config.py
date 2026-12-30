@@ -12,6 +12,7 @@ import subprocess
 from pathlib import Path
 
 from dotenv import load_dotenv, set_key, unset_key
+from platformdirs import user_config_dir
 from rich.console import Console
 from rich.rule import Rule
 from typer import Argument, Typer
@@ -46,12 +47,14 @@ def warn_legacy_config():
     global _legacy_config_warned
     if _legacy_config_warned:
         return
-    if (Path.home() / ".config" / "mini-swe-agent").exists() or any(
-        key.startswith("MSWEA_") for key in os.environ
+    if (
+        (Path.home() / ".config" / "mini-swe-agent").exists()
+        or Path(user_config_dir("mini-swe-agent")).exists()
+        or any(key.startswith("MSWEA_") for key in os.environ)
     ):
         Console(stderr=True).print(
-            "Warning: Legacy mini-SWE-agent configuration (~/.config/mini-swe-agent or MSWEA_* "
-            "environment variables) is no longer read. See "
+            "Warning: Legacy mini-SWE-agent configuration (~/.config/mini-swe-agent, platform-specific "
+            "config directory, or MSWEA_* environment variables) is no longer read. See "
             "https://github.com/yashwanthanands/sterion-agent/blob/main/docs/advanced/v2_migration.md",
             style="yellow",
             markup=False,

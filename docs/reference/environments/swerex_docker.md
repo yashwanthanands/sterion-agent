@@ -2,8 +2,8 @@
 
 !!! note "SWE-rex Docker Environment class"
 
-    - [Read on GitHub](https://github.com/swe-agent/mini-swe-agent/blob/main/src/minisweagent/environments/extra/swerex_docker.py)
+    - [Read on GitHub](https://github.com/yashwanthanands/sterion-agent/blob/main/src/sterion_agent/environments/extra/swerex_docker.py)
 
-::: minisweagent.environments.extra.swerex_docker
+::: sterion_agent.environments.extra.swerex_docker
 
 {% include-markdown "../../_footer.md" %}

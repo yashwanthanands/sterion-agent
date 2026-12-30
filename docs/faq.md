@@ -2,13 +2,13 @@
 
 ## General
 
-!!! question "Does mini-SWE-agent work on my system?"
+!!! question "Does Sterion work on my system?"
 
-    mini-SWE-agent should work on any system that has a bash shell or uses a container runtime (e.g., docker, singularity, apptainer, etc.) to emulate one.
+    Sterion should work on any system that has a bash shell or uses a container runtime (e.g., docker, singularity, apptainer, etc.) to emulate one.
 
-??? question "Should I use mini-SWE-agent or swe-agent?"
+??? question "Should I use Sterion or swe-agent?"
 
-    You should use `mini-swe-agent` if
+    You should use `sterion-agent` if
 
     - You want a quick command line tool that works locally
     - You want an agent with a very simple control flow
@@ -26,9 +26,9 @@
     - Excellent performance on SWE-Bench
     - A trajectory browser
 
-??? question "How is `mini` simpler than `swe-agent`?"
+??? question "How is `sterion` simpler than `swe-agent`?"
 
-    `mini` is simpler than `swe-agent` because it:
+    `sterion` is simpler than `swe-agent` because it:
 
     - Does not have any tools other than bash — it doesn't even use the tool-calling interface of the LMs.
       This means you don't have to install anything in any environment you're running in. `bash` is all you need.
@@ -36,9 +36,9 @@
     - Executes actions with `subprocess.run` — every action is completely independent (as opposed to keeping a stateful shell session running).
       This [avoids so many issues](#why-no-shell-session), trust me.
 
-??? question "What are the limitations of mini-SWE-agent?"
+??? question "What are the limitations of Sterion?"
 
-    mini-SWE-agent can be extended trivially in various ways, the following assumes the default setup.
+    Sterion can be extended trivially in various ways, the following assumes the default setup.
     As reflected in the high SWE-bench scores, none of the following limitations are a problem in practice.
 
     - No tools other than bash
@@ -61,7 +61,7 @@
 
 !!! question "What models do you support?"
 
-    Currently, mini-SWE-agent supports all models that are supported by [litellm](https://github.com/BerriAI/litellm)
+    Currently, Sterion supports all models that are supported by [litellm](https://github.com/BerriAI/litellm)
     or [OpenRouter](https://openrouter.ai/)
     and we're open to extend the `models/` directory with more models should `litellm` not support them.
 
@@ -79,7 +79,7 @@
     To permanently set the API key in the config file, you can use the following command:
 
     ```bash
-    mini-extra config set OPENAI_API_KEY sk-test123
+    sterion-extra config set OPENAI_API_KEY sk-test123
     ```
 
     Alternatively, you can directly edit the `.env` file in the config directory
@@ -87,11 +87,11 @@
 
 !!! question "How can I set the default model?"
 
-    The default model is stored in the config/environment as `MSWEA_MODEL_NAME`.
+    The default model is stored in the config/environment as `STERION_MODEL_NAME`.
     To permanently change it:
 
     ```bash
-    mini-extra config set MSWEA_MODEL_NAME anthropic/claude-sonnet-4-5-20250929
+    sterion-extra config set STERION_MODEL_NAME anthropic/claude-sonnet-4-5-20250929
     ```
 
     Alternatively, you can directly edit the `.env` file in the config directory
@@ -107,11 +107,11 @@
 
     1. It's not obvious when a command has terminated. Essentially you're just pasting input into the shell session, and press enter—but when do you stop reading output?
        We've experimented with various heuristics (watching PIDs, watching for the shell to go back to the prompt, etc.) but all of them were flaky.
-       The `mini` agent doesn't need any of this!
+       The `sterion` agent doesn't need any of this!
     2. Particularly bad commands from the LM can kill the shell session. Then what?
     3. Interrupting a command running in a shell session can also mess up the shell itself and can in particular interfere with all the following outputs you want to extract.
 
-    `mini` is different: There is no running shell session. Every action is executed as a subprocess, that means
+    `sterion` is different: There is no running shell session. Every action is executed as a subprocess, that means
     every action is independent of the previous ones (it is literally a `subprocess.run`/`os.system`/`docker exec` call).
 
     This means that the agent cannot even change directories or export environment variables.

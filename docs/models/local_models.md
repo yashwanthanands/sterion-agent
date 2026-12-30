@@ -40,7 +40,7 @@ You can set `model_kwargs` in an agent config file like the following one:
 ??? note "Default configuration file"
 
     ```yaml
-    --8<-- "src/minisweagent/config/mini.yaml"
+    --8<-- "src/sterion_agent/config/sterion.yaml"
     ```
 
 In the last section, you can add
@@ -55,9 +55,9 @@ model:
   ...
 ```
 
-!!! tip "Updating the default `mini` configuration file"
+!!! tip "Updating the default `sterion` configuration file"
 
-    You can set the `MSWEA_MINI_CONFIG_PATH` setting to set path to the default `mini` configuration file.
+    You can set the `STERION_CONFIG_PATH` setting to set path to the default `sterion` configuration file.
     This will allow you to override the default configuration file with your own.
     See the [global configuration guide](../advanced/global_configuration.md) for more details.
 
@@ -65,11 +65,11 @@ If this is not enough, our model class should be simple to modify:
 
 ??? note "Complete model class"
 
-    - [Read on GitHub](https://github.com/swe-agent/mini-swe-agent/blob/main/src/minisweagent/models/litellm_model.py)
+    - [Read on GitHub](https://github.com/yashwanthanands/sterion-agent/blob/main/src/sterion_agent/models/litellm_model.py)
     - [API reference](../reference/models/litellm.md)
 
     ```python
-    --8<-- "src/minisweagent/models/litellm_model.py"
+    --8<-- "src/sterion_agent/models/litellm_model.py"
     ```
 
 The other part that you most likely need to figure out are costs.
@@ -94,7 +94,7 @@ model:
 Alternatively, you can set the global setting:
 
 ```bash
-export MSWEA_COST_TRACKING="ignore_errors"
+export STERION_COST_TRACKING="ignore_errors"
 ```
 
 However, note that this is a global setting, and will affect all models!
@@ -124,7 +124,7 @@ The model registry JSON file should follow LiteLLM's format:
 }
 ```
 
-Also add `max_input_tokens` to your entry, so that mini-SWE-agent knows when to compact the conversation (or set `model.context_window` directly).
+Also add `max_input_tokens` to your entry, so that Sterion knows when to compact the conversation (or set `model.context_window` directly).
 
 !!! warning "Model names"
 
@@ -137,7 +137,7 @@ Also add `max_input_tokens` to your entry, so that mini-SWE-agent knows when to 
 
 There are two ways of setting the path to the model registry:
 
-1. Set `LITELLM_MODEL_REGISTRY_PATH` (e.g., `mini-extra config set LITELLM_MODEL_REGISTRY_PATH /path/to/model_registry.json`)
+1. Set `LITELLM_MODEL_REGISTRY_PATH` (e.g., `sterion-extra config set LITELLM_MODEL_REGISTRY_PATH /path/to/model_registry.json`)
 2. Set `litellm_model_registry` in the agent config file
 
 ```yaml
@@ -161,7 +161,7 @@ vllm serve ricdomolm/mini-coder-1.7b &
 
 By default, the server will be available at `http://localhost:8000`.
 
-Second, edit the mini-swe-agent SWE-bench config file located in `src/minisweagent/config/benchmarks/swebench.yaml` to include your local vLLM model:
+Second, edit the sterion-agent SWE-bench config file located in `src/sterion_agent/config/benchmarks/swebench.yaml` to include your local vLLM model:
 
 ```yaml
 model:
@@ -189,7 +189,7 @@ EOF
 Now you’re ready to generate trajectories! Let's solve the `django__django-11099` instance of SWE-bench Verified:
 
 ```bash
-LITELLM_MODEL_REGISTRY_PATH=registry.json mini-extra swebench \
+LITELLM_MODEL_REGISTRY_PATH=registry.json sterion-extra swebench \
     --output test/ --subset verified --split test --filter '^(django__django-11099)$'
 ```
 

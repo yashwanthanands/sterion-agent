@@ -2,30 +2,30 @@
 
 !!! note "DefaultAgent class"
 
-    - [Read on GitHub](https://github.com/swe-agent/mini-swe-agent/blob/main/src/minisweagent/agents/default.py)
+    - [Read on GitHub](https://github.com/yashwanthanands/sterion-agent/blob/main/src/sterion_agent/agents/default.py)
 
     ??? note "Full source code"
 
         ```python
-        --8<-- "src/minisweagent/agents/default.py"
+        --8<-- "src/sterion_agent/agents/default.py"
         ```
 
 !!! tip "Understanding the control flow"
 
     Check out the [control flow guide](../../advanced/control_flow.md) for a visual explanation of the agent's control flow.
 
-::: minisweagent.agents.default.AgentConfig
+::: sterion_agent.agents.default.AgentConfig
 
-::: minisweagent.agents.default.DefaultAgent
+::: sterion_agent.agents.default.DefaultAgent
 
-::: minisweagent.exceptions.InterruptAgentFlow
+::: sterion_agent.exceptions.InterruptAgentFlow
 
-::: minisweagent.exceptions.Submitted
+::: sterion_agent.exceptions.Submitted
 
-::: minisweagent.exceptions.LimitsExceeded
+::: sterion_agent.exceptions.LimitsExceeded
 
-::: minisweagent.exceptions.FormatError
+::: sterion_agent.exceptions.FormatError
 
-::: minisweagent.exceptions.UserInterruption
+::: sterion_agent.exceptions.UserInterruption
 
 {% include-markdown "../../_footer.md" %}

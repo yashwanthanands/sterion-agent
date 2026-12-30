@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 import yaml
 
-from minisweagent import package_dir
-from minisweagent.run.benchmarks.swebench import DATASET_MAPPING
+from sterion_agent import package_dir
+from sterion_agent.run.benchmarks.swebench import DATASET_MAPPING
 
 INSTANCE_ID = "example__repo.abc.combine_file__task"
 
@@ -63,7 +63,7 @@ def _run_benchmark(
         [
             sys.executable,
             "-m",
-            f"minisweagent.run.benchmarks.{runner}",
+            f"sterion_agent.run.benchmarks.{runner}",
             "--subset",
             subset,
             "--split",
@@ -77,8 +77,8 @@ def _run_benchmark(
         env=os.environ
         | {
             "PYTHONPATH": str(package_dir.parent),
-            "MSWEA_GLOBAL_CONFIG_DIR": str(tmp_path / "global_config"),
-            "MSWEA_SILENT_STARTUP": "1",
+            "STERION_GLOBAL_CONFIG_DIR": str(tmp_path / "global_config"),
+            "STERION_SILENT_STARTUP": "1",
             "HF_HOME": str(tmp_path / "hf_cache"),
             "HF_HUB_OFFLINE": "1",
             "HF_DATASETS_OFFLINE": "1",

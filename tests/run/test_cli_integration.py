@@ -6,7 +6,7 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-from minisweagent.run.mini import DEFAULT_CONFIG_FILE, app, main
+from sterion_agent.run.sterion import DEFAULT_CONFIG_FILE, app, main
 
 
 def strip_ansi_codes(text: str) -> str:
@@ -16,13 +16,13 @@ def strip_ansi_codes(text: str) -> str:
 
 
 def test_configure_if_first_time_called():
-    """Test that configure_if_first_time is called when running mini main."""
+    """Test that configure_if_first_time is called when running sterion main."""
     with (
-        patch("minisweagent.run.mini.configure_if_first_time") as mock_configure,
-        patch("minisweagent.run.mini.get_agent") as mock_get_agent,
-        patch("minisweagent.run.mini.get_model") as mock_get_model,
-        patch("minisweagent.run.mini.get_environment") as mock_get_env,
-        patch("minisweagent.run.mini.get_config_from_spec") as mock_get_config,
+        patch("sterion_agent.run.sterion.configure_if_first_time") as mock_configure,
+        patch("sterion_agent.run.sterion.get_agent") as mock_get_agent,
+        patch("sterion_agent.run.sterion.get_model") as mock_get_model,
+        patch("sterion_agent.run.sterion.get_environment") as mock_get_env,
+        patch("sterion_agent.run.sterion.get_config_from_spec") as mock_get_config,
     ):
         # Setup mocks
         mock_model = Mock()
@@ -52,14 +52,14 @@ def test_configure_if_first_time_called():
         mock_configure.assert_called_once()
 
 
-def test_mini_command_calls_run_interactive():
-    """Test that mini command creates agent via get_agent."""
+def test_sterion_command_calls_run_interactive():
+    """Test that sterion command creates agent via get_agent."""
     with (
-        patch("minisweagent.run.mini.configure_if_first_time"),
-        patch("minisweagent.run.mini.get_agent") as mock_get_agent,
-        patch("minisweagent.run.mini.get_model") as mock_get_model,
-        patch("minisweagent.run.mini.get_environment") as mock_get_env,
-        patch("minisweagent.run.mini.get_config_from_spec") as mock_get_config,
+        patch("sterion_agent.run.sterion.configure_if_first_time"),
+        patch("sterion_agent.run.sterion.get_agent") as mock_get_agent,
+        patch("sterion_agent.run.sterion.get_model") as mock_get_model,
+        patch("sterion_agent.run.sterion.get_environment") as mock_get_env,
+        patch("sterion_agent.run.sterion.get_config_from_spec") as mock_get_config,
     ):
         # Setup mocks
         mock_model = Mock()
@@ -94,15 +94,15 @@ def test_mini_command_calls_run_interactive():
         mock_agent.run.assert_called_once_with("Test task")
 
 
-def test_mini_calls_prompt_when_no_task_provided():
-    """Test that mini calls prompt when no task is provided."""
+def test_sterion_calls_prompt_when_no_task_provided():
+    """Test that Sterion calls prompt when no task is provided."""
     with (
-        patch("minisweagent.run.mini.configure_if_first_time"),
-        patch("minisweagent.run.mini._multiline_prompt") as mock_prompt,
-        patch("minisweagent.run.mini.get_agent") as mock_get_agent,
-        patch("minisweagent.run.mini.get_model") as mock_get_model,
-        patch("minisweagent.run.mini.get_environment") as mock_get_env,
-        patch("minisweagent.run.mini.get_config_from_spec") as mock_get_config,
+        patch("sterion_agent.run.sterion.configure_if_first_time"),
+        patch("sterion_agent.run.sterion._multiline_prompt") as mock_prompt,
+        patch("sterion_agent.run.sterion.get_agent") as mock_get_agent,
+        patch("sterion_agent.run.sterion.get_model") as mock_get_model,
+        patch("sterion_agent.run.sterion.get_environment") as mock_get_env,
+        patch("sterion_agent.run.sterion.get_config_from_spec") as mock_get_config,
     ):
         # Setup mocks
         mock_prompt.return_value = "User provided task"
@@ -138,14 +138,14 @@ def test_mini_calls_prompt_when_no_task_provided():
         mock_agent.run.assert_called_once_with("User provided task")
 
 
-def test_mini_with_explicit_model():
-    """Test that mini works with explicitly provided model."""
+def test_sterion_with_explicit_model():
+    """Test that Sterion works with explicitly provided model."""
     with (
-        patch("minisweagent.run.mini.configure_if_first_time"),
-        patch("minisweagent.run.mini.get_agent") as mock_get_agent,
-        patch("minisweagent.run.mini.get_model") as mock_get_model,
-        patch("minisweagent.run.mini.get_environment") as mock_get_env,
-        patch("minisweagent.run.mini.get_config_from_spec") as mock_get_config,
+        patch("sterion_agent.run.sterion.configure_if_first_time"),
+        patch("sterion_agent.run.sterion.get_agent") as mock_get_agent,
+        patch("sterion_agent.run.sterion.get_model") as mock_get_model,
+        patch("sterion_agent.run.sterion.get_environment") as mock_get_env,
+        patch("sterion_agent.run.sterion.get_config_from_spec") as mock_get_config,
     ):
         # Setup mocks
         mock_model = Mock()
@@ -187,11 +187,11 @@ def test_mini_with_explicit_model():
 def test_yolo_mode_sets_correct_agent_config():
     """Test that yolo mode sets the correct agent configuration."""
     with (
-        patch("minisweagent.run.mini.configure_if_first_time"),
-        patch("minisweagent.run.mini.get_agent") as mock_get_agent,
-        patch("minisweagent.run.mini.get_model") as mock_get_model,
-        patch("minisweagent.run.mini.get_environment") as mock_get_env,
-        patch("minisweagent.run.mini.get_config_from_spec") as mock_get_config,
+        patch("sterion_agent.run.sterion.configure_if_first_time"),
+        patch("sterion_agent.run.sterion.get_agent") as mock_get_agent,
+        patch("sterion_agent.run.sterion.get_model") as mock_get_model,
+        patch("sterion_agent.run.sterion.get_environment") as mock_get_env,
+        patch("sterion_agent.run.sterion.get_config_from_spec") as mock_get_config,
     ):
         # Setup mocks
         mock_model = Mock()
@@ -229,11 +229,11 @@ def test_yolo_mode_sets_correct_agent_config():
 def test_confirm_mode_sets_correct_agent_config():
     """Test that when yolo=False, no explicit mode is set (defaults to None)."""
     with (
-        patch("minisweagent.run.mini.configure_if_first_time"),
-        patch("minisweagent.run.mini.get_agent") as mock_get_agent,
-        patch("minisweagent.run.mini.get_model") as mock_get_model,
-        patch("minisweagent.run.mini.get_environment") as mock_get_env,
-        patch("minisweagent.run.mini.get_config_from_spec") as mock_get_config,
+        patch("sterion_agent.run.sterion.configure_if_first_time"),
+        patch("sterion_agent.run.sterion.get_agent") as mock_get_agent,
+        patch("sterion_agent.run.sterion.get_model") as mock_get_model,
+        patch("sterion_agent.run.sterion.get_environment") as mock_get_env,
+        patch("sterion_agent.run.sterion.get_config_from_spec") as mock_get_config,
     ):
         # Setup mocks
         mock_model = Mock()
@@ -271,11 +271,11 @@ def test_confirm_mode_sets_correct_agent_config():
 def test_cost_limit_zero_is_preserved():
     """Test that an explicit cost_limit=0 is not dropped during config merge."""
     with (
-        patch("minisweagent.run.mini.configure_if_first_time"),
-        patch("minisweagent.run.mini.get_agent") as mock_get_agent,
-        patch("minisweagent.run.mini.get_model") as mock_get_model,
-        patch("minisweagent.run.mini.get_environment") as mock_get_env,
-        patch("minisweagent.run.mini.get_config_from_spec") as mock_get_config,
+        patch("sterion_agent.run.sterion.configure_if_first_time"),
+        patch("sterion_agent.run.sterion.get_agent") as mock_get_agent,
+        patch("sterion_agent.run.sterion.get_model") as mock_get_model,
+        patch("sterion_agent.run.sterion.get_environment") as mock_get_env,
+        patch("sterion_agent.run.sterion.get_config_from_spec") as mock_get_config,
     ):
         mock_get_model.return_value = Mock()
         mock_get_env.return_value = Mock()
@@ -298,10 +298,10 @@ def test_cost_limit_zero_is_preserved():
         assert mock_get_agent.call_args.args[2]["cost_limit"] == 0
 
 
-def test_mini_help():
-    """Test that mini --help works correctly."""
+def test_sterion_help():
+    """Test that sterion --help works correctly."""
     result = subprocess.run(
-        [sys.executable, "-m", "minisweagent", "--help"],
+        [sys.executable, "-m", "sterion_agent", "--help"],
         capture_output=True,
         text=True,
         timeout=10,
@@ -310,7 +310,7 @@ def test_mini_help():
     assert result.returncode == 0
     # Strip ANSI color codes for reliable text matching
     clean_output = strip_ansi_codes(result.stdout)
-    assert "Run mini-SWE-agent in your local environment." in clean_output
+    assert "Run Sterion in your local environment." in clean_output
     assert "--help" in clean_output
     assert "--config" in clean_output
     assert "--model" in clean_output
@@ -319,7 +319,7 @@ def test_mini_help():
     assert "--output" in clean_output
 
 
-def test_mini_help_with_typer_runner():
+def test_sterion_help_with_typer_runner():
     """Test help functionality using typer's test runner."""
     from typer.testing import CliRunner
 
@@ -329,7 +329,7 @@ def test_mini_help_with_typer_runner():
     assert result.exit_code == 0
     # Strip ANSI color codes for reliable text matching
     clean_output = strip_ansi_codes(result.stdout)
-    assert "Run mini-SWE-agent in your local environment." in clean_output
+    assert "Run Sterion in your local environment." in clean_output
     assert "--help" in clean_output
     assert "--config" in clean_output
     assert "--model" in clean_output
@@ -338,50 +338,45 @@ def test_mini_help_with_typer_runner():
     assert "--output" in clean_output
 
 
-def test_python_m_minisweagent_help():
-    """Test that python -m minisweagent --help works correctly."""
+def test_python_m_sterion_agent_help():
+    """Test that python -m sterion_agent --help works correctly."""
     result = subprocess.run(
-        [sys.executable, "-m", "minisweagent", "--help"],
+        [sys.executable, "-m", "sterion_agent", "--help"],
         capture_output=True,
         text=True,
         timeout=10,
     )
 
     assert result.returncode == 0
-    assert "mini-SWE-agent" in result.stdout
+    assert "Sterion" in result.stdout
 
 
-def test_mini_script_help():
-    """Test that the mini script entry point help works."""
+def test_sterion_script_help():
+    """Test that the sterion script entry point help works."""
     result = subprocess.run(
-        ["mini", "--help"],
+        ["sterion", "--help"],
         capture_output=True,
         text=True,
         timeout=10,
     )
 
     assert result.returncode == 0
-    assert "mini-SWE-agent" in result.stdout
+    assert "Sterion" in result.stdout
 
 
-def test_mini_swe_agent_help():
-    """Test that mini-swe-agent --help works correctly."""
+def test_legacy_primary_entrypoint_removed():
+    from importlib.metadata import distribution
+
+    names = {entry.name for entry in distribution("sterion-agent").entry_points if entry.group == "console_scripts"}
+    assert "mini-swe-agent" not in names
+    assert "mini" not in names
+
+
+
+def test_sterion_extra_help():
+    """Test that sterion-extra --help works correctly."""
     result = subprocess.run(
-        ["mini-swe-agent", "--help"],
-        capture_output=True,
-        text=True,
-        timeout=10,
-    )
-
-    assert result.returncode == 0
-    clean_output = strip_ansi_codes(result.stdout)
-    assert "mini-SWE-agent" in clean_output
-
-
-def test_mini_extra_help():
-    """Test that mini-extra --help works correctly."""
-    result = subprocess.run(
-        ["mini-extra", "--help"],
+        ["sterion-extra", "--help"],
         capture_output=True,
         text=True,
         timeout=10,
@@ -395,18 +390,12 @@ def test_mini_extra_help():
     assert "swebench" in clean_output
 
 
-def test_mini_e_help():
-    """Test that mini-e --help works correctly."""
-    result = subprocess.run(
-        ["mini-e", "--help"],
-        capture_output=True,
-        text=True,
-        timeout=10,
-    )
+def test_legacy_extra_entrypoint_removed():
+    from importlib.metadata import distribution
 
-    assert result.returncode == 0
-    clean_output = strip_ansi_codes(result.stdout)
-    assert "central entry point for all extra commands" in clean_output
+    names = {entry.name for entry in distribution("sterion-agent").entry_points if entry.group == "console_scripts"}
+    assert "mini-extra" not in names
+    assert "mini-e" not in names
 
 
 @pytest.mark.parametrize(
@@ -418,11 +407,11 @@ def test_mini_e_help():
         ("swebench-single", ["swebench-single"]),
     ],
 )
-def test_mini_extra_subcommand_help(subcommand: str, aliases: list[str]):
-    """Test that mini-extra subcommands --help work correctly."""
+def test_sterion_extra_subcommand_help(subcommand: str, aliases: list[str]):
+    """Test that sterion-extra subcommands --help work correctly."""
     for alias in aliases:
         result = subprocess.run(
-            ["mini-extra", alias, "--help"],
+            ["sterion-extra", alias, "--help"],
             capture_output=True,
             text=True,
             timeout=10,
@@ -433,10 +422,10 @@ def test_mini_extra_subcommand_help(subcommand: str, aliases: list[str]):
         assert len(result.stdout) > 0
 
 
-def test_mini_extra_config_help():
-    """Test that mini-extra config --help works correctly."""
+def test_sterion_extra_config_help():
+    """Test that sterion-extra config --help works correctly."""
     result = subprocess.run(
-        ["mini-extra", "config", "--help"],
+        ["sterion-extra", "config", "--help"],
         capture_output=True,
         text=True,
         timeout=10,
@@ -452,11 +441,11 @@ def test_mini_extra_config_help():
 def test_exit_immediately_flag_sets_confirm_exit_false():
     """Test that --exit-immediately flag sets confirm_exit to False in agent config."""
     with (
-        patch("minisweagent.run.mini.configure_if_first_time"),
-        patch("minisweagent.run.mini.get_agent") as mock_get_agent,
-        patch("minisweagent.run.mini.get_model") as mock_get_model,
-        patch("minisweagent.run.mini.get_environment") as mock_get_env,
-        patch("minisweagent.run.mini.get_config_from_spec") as mock_get_config,
+        patch("sterion_agent.run.sterion.configure_if_first_time"),
+        patch("sterion_agent.run.sterion.get_agent") as mock_get_agent,
+        patch("sterion_agent.run.sterion.get_model") as mock_get_model,
+        patch("sterion_agent.run.sterion.get_environment") as mock_get_env,
+        patch("sterion_agent.run.sterion.get_config_from_spec") as mock_get_config,
     ):
         # Setup mocks
         mock_model = Mock()
@@ -491,11 +480,11 @@ def test_exit_immediately_flag_sets_confirm_exit_false():
 def test_no_exit_immediately_flag_sets_confirm_exit_true():
     """Test that when --exit-immediately flag is not used, confirm_exit defaults to True."""
     with (
-        patch("minisweagent.run.mini.configure_if_first_time"),
-        patch("minisweagent.run.mini.get_agent") as mock_get_agent,
-        patch("minisweagent.run.mini.get_model") as mock_get_model,
-        patch("minisweagent.run.mini.get_environment") as mock_get_env,
-        patch("minisweagent.run.mini.get_config_from_spec") as mock_get_config,
+        patch("sterion_agent.run.sterion.configure_if_first_time"),
+        patch("sterion_agent.run.sterion.get_agent") as mock_get_agent,
+        patch("sterion_agent.run.sterion.get_model") as mock_get_model,
+        patch("sterion_agent.run.sterion.get_environment") as mock_get_env,
+        patch("sterion_agent.run.sterion.get_config_from_spec") as mock_get_config,
     ):
         # Setup mocks
         mock_model = Mock()
@@ -531,11 +520,11 @@ def test_exit_immediately_flag_with_typer_runner():
     from typer.testing import CliRunner
 
     with (
-        patch("minisweagent.run.mini.configure_if_first_time"),
-        patch("minisweagent.run.mini.get_agent") as mock_get_agent,
-        patch("minisweagent.run.mini.get_model") as mock_get_model,
-        patch("minisweagent.run.mini.get_environment") as mock_get_env,
-        patch("minisweagent.run.mini.get_config_from_spec") as mock_get_config,
+        patch("sterion_agent.run.sterion.configure_if_first_time"),
+        patch("sterion_agent.run.sterion.get_agent") as mock_get_agent,
+        patch("sterion_agent.run.sterion.get_model") as mock_get_model,
+        patch("sterion_agent.run.sterion.get_environment") as mock_get_env,
+        patch("sterion_agent.run.sterion.get_config_from_spec") as mock_get_config,
     ):
         # Setup mocks
         mock_model = Mock()
@@ -568,15 +557,15 @@ def test_output_file_is_created(tmp_path):
 
     # Create a temporary config file
     config_file = tmp_path / "test_config.yaml"
-    default_config_path = Path("src/minisweagent/config/default.yaml")
+    default_config_path = Path("src/sterion_agent/config/default.yaml")
     config_file.write_text(default_config_path.read_text())
 
     with (
-        patch("minisweagent.run.mini.configure_if_first_time"),
-        patch("minisweagent.run.mini.get_model") as mock_get_model,
-        patch("minisweagent.run.mini.get_environment") as mock_get_env,
-        patch("minisweagent.agents.utils.prompt_user.prompt_session.prompt", return_value=""),
-        patch("minisweagent.agents.utils.prompt_user._multiline_prompt_session.prompt", return_value=""),
+        patch("sterion_agent.run.sterion.configure_if_first_time"),
+        patch("sterion_agent.run.sterion.get_model") as mock_get_model,
+        patch("sterion_agent.run.sterion.get_environment") as mock_get_env,
+        patch("sterion_agent.agents.utils.prompt_user.prompt_session.prompt", return_value=""),
+        patch("sterion_agent.agents.utils.prompt_user._multiline_prompt_session.prompt", return_value=""),
     ):
         # Setup mocks
         mock_model = Mock()
@@ -593,7 +582,7 @@ def test_output_file_is_created(tmp_path):
         mock_model.query.side_effect = [
             {
                 "role": "assistant",
-                "content": "```mswea_bash_command\necho COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT\necho done\n```",
+                "content": "```sterion_bash_command\necho COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT\necho done\n```",
                 "extra": {"actions": [{"command": "echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT\necho done"}]},
             },
         ]
@@ -602,7 +591,7 @@ def test_output_file_is_created(tmp_path):
         mock_get_model.return_value = mock_model
 
         # Environment execute raises Submitted when COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT is seen
-        from minisweagent.exceptions import Submitted
+        from sterion_agent.exceptions import Submitted
 
         def execute_side_effect(action):
             raise Submitted(

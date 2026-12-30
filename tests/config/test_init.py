@@ -1,4 +1,4 @@
-"""Tests for minisweagent.config.__init__."""
+"""Tests for sterion_agent.config.__init__."""
 
 import os
 import subprocess
@@ -7,17 +7,17 @@ import sys
 import pytest
 from litellm import ModelResponse
 
-from minisweagent.config import (
+from sterion_agent.config import (
     _key_value_spec_to_nested_dict,
     builtin_config_dir,
     get_config_from_spec,
     get_config_path,
 )
-from minisweagent.models import get_model, get_model_class
-from minisweagent.models.litellm_model import LitellmModel
-from minisweagent.models.litellm_textbased_model import LitellmTextbasedModel
-from minisweagent.models.openrouter_textbased_model import OpenRouterTextbasedModel
-from minisweagent.models.portkey_model import PortkeyModel
+from sterion_agent.models import get_model, get_model_class
+from sterion_agent.models.litellm_model import LitellmModel
+from sterion_agent.models.litellm_textbased_model import LitellmTextbasedModel
+from sterion_agent.models.openrouter_textbased_model import OpenRouterTextbasedModel
+from sterion_agent.models.portkey_model import PortkeyModel
 
 
 class TestKeyValueSpecToNestedDict:
@@ -126,10 +126,10 @@ class TestGetConfigFromSpec:
             "LANG": "C",
             "PYTHONUTF8": "0",
             "PYTHONCOERCECLOCALE": "0",
-            "MSWEA_SILENT_STARTUP": "1",
+            "STERION_SILENT_STARTUP": "1",
         }
         code = (
-            "from minisweagent.config import get_config_from_spec; "
+            "from sterion_agent.config import get_config_from_spec; "
             f"assert len(get_config_from_spec(r'{config_file}')['system_template']) == 5"
         )
         result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=env)
@@ -148,7 +148,7 @@ def test_all_builtin_configs_findable_by_name(yaml_file):
 @pytest.mark.parametrize(
     ("preset", "expected_class"),
     [
-        ("mini_textbased", LitellmTextbasedModel),
+        ("sterion_textbased", LitellmTextbasedModel),
         ("swebench_backticks", LitellmTextbasedModel),
         ("swebench_xml", OpenRouterTextbasedModel),
     ],
@@ -165,7 +165,7 @@ def test_text_preset_parses_example(preset: str, expected_class: type):
 @pytest.mark.parametrize(
     ("preset", "expected_class"),
     [
-        ("mini", LitellmModel),
+        ("sterion", LitellmModel),
         ("swebench", LitellmModel),
         ("programbench", LitellmModel),
         ("swebench_modal", PortkeyModel),

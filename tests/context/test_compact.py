@@ -1,5 +1,5 @@
-from minisweagent.agents.default import DefaultAgent
-from minisweagent.environments.local import LocalEnvironment
+from sterion_agent.agents.default import DefaultAgent
+from sterion_agent.environments.local import LocalEnvironment
 from tests.context.conftest import SUBMIT, make_model
 
 

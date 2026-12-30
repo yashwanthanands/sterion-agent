@@ -31,11 +31,11 @@ AuthenticationError: litellm.AuthenticationError: geminiException - {
     ]
   }
 }
- You can permanently set your API key with `mini-extra config set KEY VALUE`.
+ You can permanently set your API key with `sterion-extra config set KEY VALUE`.
 ```
 
 Double check your API key and make sure it is correct.
-You can take a look at all your API keys with `mini-extra config edit`.
+You can take a look at all your API keys with `sterion-extra config edit`.
 
 ### "Weird" authentication error
 
@@ -71,7 +71,7 @@ Another common mistake is to not include any or the correct provider in the mode
 ValueError: Please set `model.context_window`.
 ```
 
-mini-SWE-agent compacts the conversation before it gets too long for the model, so it needs to know the model's context window.
+Sterion compacts the conversation before it gets too long for the model, so it needs to know the model's context window.
 It looks it up (LiteLLM's model registry, OpenRouter's and Requesty's model APIs), but not every model is listed (e.g., local models).
 Either set it explicitly (e.g., `-c model.context_window=128000`), add `max_input_tokens` to your [model registry](local_models.md) entry,
 or turn off compaction with `-c agent.context.context_class=full`.
@@ -90,7 +90,7 @@ very inconvenient APIs.
 This can lead to errors likethis:
 
 ```
-  File "/opt/miniconda3/envs/clash/lib/python3.10/site-packages/minisweagent/models/portkey_model.py", line 85, in query
+  File "/opt/miniconda3/envs/clash/lib/python3.10/site-packages/sterion_agent/models/portkey_model.py", line 85, in query
     cost = litellm.cost_calculator.completion_cost(response)
   File "/opt/miniconda3/envs/clash/lib/python3.10/site-packages/litellm/cost_calculator.py", line 973, in completion_cost
     raise e

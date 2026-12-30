@@ -1,18 +1,18 @@
 import pytest
 
-from minisweagent.agents import get_agent, get_agent_class
-from minisweagent.agents.default import DefaultAgent
-from minisweagent.agents.interactive import InteractiveAgent
-from minisweagent.environments.local import LocalEnvironment
-from minisweagent.models.test_models import DeterministicModel
+from sterion_agent.agents import get_agent, get_agent_class
+from sterion_agent.agents.default import DefaultAgent
+from sterion_agent.agents.interactive import InteractiveAgent
+from sterion_agent.environments.local import LocalEnvironment
+from sterion_agent.models.test_models import DeterministicModel
 
 
 class TestGetAgentClass:
     @pytest.mark.parametrize(
         ("spec", "expected"),
         [
-            ("minisweagent.agents.default.DefaultAgent", DefaultAgent),
-            ("minisweagent.agents.interactive.InteractiveAgent", InteractiveAgent),
+            ("sterion_agent.agents.default.DefaultAgent", DefaultAgent),
+            ("sterion_agent.agents.interactive.InteractiveAgent", InteractiveAgent),
         ],
     )
     def test_full_path(self, spec, expected):

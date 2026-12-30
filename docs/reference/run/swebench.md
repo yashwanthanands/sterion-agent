@@ -2,8 +2,8 @@
 
 !!! note "SWE-bench run script"
 
-    - [Read on GitHub](https://github.com/swe-agent/mini-swe-agent/blob/main/src/minisweagent/run/benchmarks/swebench.py)
+    - [Read on GitHub](https://github.com/yashwanthanands/sterion-agent/blob/main/src/sterion_agent/run/benchmarks/swebench.py)
 
-::: minisweagent.run.benchmarks.swebench
+::: sterion_agent.run.benchmarks.swebench
 
 {% include-markdown "../../_footer.md" %}

@@ -45,12 +45,24 @@ def test_registry_context_window(tmp_path, monkeypatch, model_class, kwargs):
         (RequestyModel, "openai/gpt-4o-mini", 128_000),
     ],
 )
-def test_api_context_window(model_class, model_name, context_window):
-    """Uses the public models APIs of OpenRouter and Requesty."""
+def test_api_context_window(model_class, model_name, context_window, monkeypatch):
+    """Exercise model metadata parsing using offline provider responses."""
+    from unittest.mock import Mock
+
+    response = Mock()
+    response.json.side_effect = [
+        {"data": {"endpoints": [{"max_prompt_tokens": context_window, "context_length": 400_000}]}}
+        if model_class is OpenRouterModel
+        else {"data": [{"id": model_name, "context_window": context_window}]},
+        {"data": {"endpoints": []}} if model_class is OpenRouterModel else {"data": []},
+    ]
+    get = Mock(return_value=response)
+    monkeypatch.setattr("requests.get", get)
     assert model_class(model_name=model_name).context_window == context_window
     assert model_class(model_name=model_name, context_window=99).context_window == 99
     with pytest.raises(ValueError, match="model.context_window"):
         model_class(model_name="mswea/unknown-model").context_window
+    assert get.call_count == 2
 
 
 def test_roulette_context_window():

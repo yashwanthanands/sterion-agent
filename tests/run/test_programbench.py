@@ -130,6 +130,7 @@ def test_container_with_network_none_has_no_internet(container_executable):
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.slow
 def test_real_programbench_api_contract():
     """The runner relies on a specific shape from ``load_all_instances`` / ``filter_instances``."""
     pytest.importorskip("programbench")

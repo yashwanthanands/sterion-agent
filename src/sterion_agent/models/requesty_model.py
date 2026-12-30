@@ -10,6 +10,7 @@ from pydantic import BaseModel
 
 from sterion_agent.exceptions import FormatError
 from sterion_agent.models import GLOBAL_MODEL_STATS
+from sterion_agent.models.policy import deny_unmanaged_adapter
 from sterion_agent.models.utils.actions_toolcall import (
     BASH_TOOL,
     format_toolcall_observation_messages,
@@ -64,6 +65,7 @@ class RequestyModel:
     abort_exceptions: list[type[Exception]] = [RequestyAuthenticationError, KeyboardInterrupt]
 
     def __init__(self, **kwargs):
+        deny_unmanaged_adapter()
         register_secrets(kwargs)
         self.config = RequestyModelConfig(**kwargs)
         self._api_url = "https://router.requesty.ai/v1/chat/completions"
@@ -72,6 +74,7 @@ class RequestyModel:
     @cached_property
     def context_window(self) -> int:
         """Context window: `config.context_window`, else from Requesty's models API."""
+        deny_unmanaged_adapter()
         if self.config.context_window:
             return self.config.context_window
         try:
@@ -81,6 +84,7 @@ class RequestyModel:
             raise ValueError("Please set `model.context_window`.") from e
 
     def _query(self, messages: list[dict[str, str]], **kwargs):
+        deny_unmanaged_adapter()
         headers = {
             "Authorization": f"Bearer {self._api_key}",
             "Content-Type": "application/json",

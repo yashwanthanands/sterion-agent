@@ -13,6 +13,7 @@ from sterion_agent.models.openrouter_model import (
     OpenRouterModelConfig,
     OpenRouterRateLimitError,
 )
+from sterion_agent.models.policy import deny_unmanaged_adapter
 from sterion_agent.models.utils.actions_toolcall_response import (
     BASH_TOOL_RESPONSE_API,
     finish_reason_from_responses_api,
@@ -58,6 +59,7 @@ class OpenRouterResponseModel(OpenRouterModel):
         }
 
     def _query(self, messages: list[dict[str, str]], **kwargs):
+        deny_unmanaged_adapter()
         headers = {
             "Authorization": f"Bearer {self._api_key}",
             "Content-Type": "application/json",

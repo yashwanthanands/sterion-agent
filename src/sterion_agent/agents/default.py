@@ -14,6 +14,7 @@ from pydantic import BaseModel
 from sterion_agent import Environment, Model, __version__
 from sterion_agent.context import get_context_manager
 from sterion_agent.exceptions import FormatError, InterruptAgentFlow, LimitsExceeded, TimeExceeded
+from sterion_agent.models.policy import enforce_model_instance
 from sterion_agent.utils.security import redact, register_secrets
 from sterion_agent.utils.serialize import recursive_merge
 
@@ -44,6 +45,7 @@ class DefaultAgent:
         """See the `AgentConfig` class for permitted keyword arguments."""
         self.config = config_class(**kwargs)
         self.messages: list[dict] = []
+        enforce_model_instance(model)
         self.model = model
         self.env = env
         for component in (model, env):
@@ -98,6 +100,7 @@ class DefaultAgent:
 
     def run(self, task: str = "", **kwargs) -> dict:
         """Run step() until agent is finished. Returns dictionary with exit_status, submission keys."""
+        enforce_model_instance(self.model)
         self.extra_template_vars |= {"task": task, **kwargs}
         self.messages = []
         self.add_messages(

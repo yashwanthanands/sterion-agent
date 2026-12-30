@@ -10,6 +10,7 @@ from pydantic import BaseModel
 
 from sterion_agent.exceptions import FormatError
 from sterion_agent.models import GLOBAL_MODEL_STATS
+from sterion_agent.models.policy import deny_unmanaged_adapter
 from sterion_agent.models.utils.actions_toolcall_response import (
     BASH_TOOL_RESPONSE_API,
     finish_reason_from_responses_api,
@@ -56,6 +57,7 @@ class PortkeyResponseAPIModel:
     abort_exceptions: list[type[Exception]] = [KeyboardInterrupt, TypeError, ValueError]
 
     def __init__(self, **kwargs):
+        deny_unmanaged_adapter()
         register_secrets(kwargs)
         self.config = PortkeyResponseAPIModelConfig(**kwargs)
         if self.config.litellm_model_registry and Path(self.config.litellm_model_registry).is_file():
@@ -103,6 +105,7 @@ class PortkeyResponseAPIModel:
         }
 
     def _query(self, messages: list[dict[str, str]], **kwargs):
+        deny_unmanaged_adapter()
         return self.client.responses.create(
             model=self.config.model_name,
             input=messages,

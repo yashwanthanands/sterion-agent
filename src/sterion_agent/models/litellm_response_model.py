@@ -7,6 +7,7 @@ import litellm
 from sterion_agent.exceptions import FormatError
 from sterion_agent.models import GLOBAL_MODEL_STATS
 from sterion_agent.models.litellm_model import LitellmModel, LitellmModelConfig
+from sterion_agent.models.policy import enforce_request
 from sterion_agent.models.utils.actions_toolcall_response import (
     BASH_TOOL_RESPONSE_API,
     finish_reason_from_responses_api,
@@ -61,7 +62,7 @@ class LitellmResponseModel(LitellmModel):
                 model=self.config.model_name,
                 input=messages,
                 tools=[BASH_TOOL_RESPONSE_API],
-                **(self.config.model_kwargs | kwargs),
+                **enforce_request(self.config.model_name, self.config.model_kwargs | kwargs),
             )
         except litellm.exceptions.AuthenticationError as e:
             e.message += " You can permanently set your API key with `sterion-extra config set KEY VALUE`."

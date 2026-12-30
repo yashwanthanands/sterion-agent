@@ -10,6 +10,7 @@ from pydantic import BaseModel
 
 from sterion_agent.exceptions import FormatError
 from sterion_agent.models import GLOBAL_MODEL_STATS
+from sterion_agent.models.policy import deny_unmanaged_adapter
 from sterion_agent.models.utils.actions_toolcall import (
     BASH_TOOL,
     format_toolcall_observation_messages,
@@ -69,6 +70,7 @@ class PortkeyModel:
     abort_exceptions: list[type[Exception]] = [KeyboardInterrupt, TypeError, ValueError]
 
     def __init__(self, *, config_class: type = PortkeyModelConfig, **kwargs):
+        deny_unmanaged_adapter()
         register_secrets(kwargs)
         self.config = config_class(**kwargs)
         if self.config.litellm_model_registry and Path(self.config.litellm_model_registry).is_file():
@@ -102,6 +104,7 @@ class PortkeyModel:
             raise ValueError("Please set `model.context_window`.") from e
 
     def _query(self, messages: list[dict[str, str]], **kwargs):
+        deny_unmanaged_adapter()
         return self.client.chat.completions.create(
             model=self.config.model_name,
             messages=messages,

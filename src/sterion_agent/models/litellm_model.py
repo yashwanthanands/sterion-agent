@@ -11,6 +11,7 @@ from pydantic import BaseModel
 
 from sterion_agent.exceptions import FormatError
 from sterion_agent.models import GLOBAL_MODEL_STATS
+from sterion_agent.models.policy import enforce_request
 from sterion_agent.models.utils.actions_toolcall import (
     BASH_TOOL,
     format_toolcall_observation_messages,
@@ -64,12 +65,14 @@ class LitellmModel:
     def __init__(self, *, config_class: Callable = LitellmModelConfig, **kwargs):
         register_secrets(kwargs)
         self.config = config_class(**kwargs)
+        enforce_request(self.config.model_name, self.config.model_kwargs)
         if self.config.litellm_model_registry and Path(self.config.litellm_model_registry).is_file():
             litellm.utils.register_model(json.loads(Path(self.config.litellm_model_registry).read_text()))
 
     @property
     def context_window(self) -> int:
         """Max input tokens: `config.context_window`, else from LiteLLM's model registry."""
+        enforce_request(self.config.model_name, self.config.model_kwargs)
         try:
             return self.config.context_window or int(litellm.get_model_info(self.config.model_name)["max_input_tokens"])
         except Exception as e:
@@ -81,7 +84,7 @@ class LitellmModel:
                 model=self.config.model_name,
                 messages=messages,
                 tools=[BASH_TOOL],
-                **(self.config.model_kwargs | kwargs),
+                **enforce_request(self.config.model_name, self.config.model_kwargs | kwargs),
             )
         except litellm.exceptions.AuthenticationError as e:
             e.message += " You can permanently set your API key with `sterion-extra config set KEY VALUE`."

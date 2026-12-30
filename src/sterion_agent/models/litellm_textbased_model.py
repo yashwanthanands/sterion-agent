@@ -1,6 +1,7 @@
 import litellm
 
 from sterion_agent.models.litellm_model import LitellmModel, LitellmModelConfig
+from sterion_agent.models.policy import enforce_request
 from sterion_agent.models.utils.actions_text import format_observation_messages, parse_regex_actions
 
 
@@ -22,7 +23,9 @@ class LitellmTextbasedModel(LitellmModel):
     def _query(self, messages: list[dict[str, str]], **kwargs):
         try:
             return litellm.completion(
-                model=self.config.model_name, messages=messages, **(self.config.model_kwargs | kwargs)
+                model=self.config.model_name,
+                messages=messages,
+                **enforce_request(self.config.model_name, self.config.model_kwargs | kwargs),
             )
         except litellm.exceptions.AuthenticationError as e:
             e.message += " You can permanently set your API key with `sterion-extra config set KEY VALUE`."

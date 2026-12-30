@@ -104,6 +104,39 @@ STERION_GLOBAL_COST_LIMIT="10.00"
 STERION_MODEL_RETRY_STOP_AFTER_ATTEMPT="10"
 ```
 
+## Enterprise model and provider policy
+
+Sterion can enforce an explicit allowlist of model deployments and their endpoints before model requests. It is opt-in: ordinary usage is unchanged when enterprise mode is disabled. When enabled, an absent, unreadable, invalid or empty policy denies model access rather than falling back to a public provider.
+
+Set these environment variables in a trusted managed environment:
+
+```bash
+export STERION_ENTERPRISE_MODE=true
+export STERION_MODEL_POLICY_FILE=/path/to/approved-models.yaml
+export STERION_MODEL_NAME=azure/example-deployment
+```
+
+Example policy (illustrative endpoints only; replace with your administrator-approved deployments):
+
+```yaml
+models:
+  - model_name: azure/example-deployment
+    api_base: https://example.openai.azure.com
+  - model_name: azure_ai/example-deployment
+    api_base: https://example.services.ai.azure.com/models
+  - model_name: hosted_vllm/org/model
+    api_base: https://models.example.org/v1
+  - model_name: ollama_chat/qwen2.5-coder
+    api_base: http://127.0.0.1:11434
+```
+
+- Only explicit `azure`, `azure_ai`, `hosted_vllm`, `ollama` and `ollama_chat` model identifiers are supported. There is no implicit approval, wildcard or public-provider fallback.
+- Each entry binds an exact model identifier to an exact endpoint (trailing slashes are normalized). HTTPS is required except for local loopback endpoints outside Azure.
+- Only the built-in LiteLLM completion, text-based and Responses adapters are permitted. Model configuration and per-request options cannot override the approved endpoint, select another model/provider, add fallbacks, or supply an alternate client. The policy is checked again before each request.
+- Existing provider credentials and authentication are unchanged. Do not store credentials in the policy. For restricted environments, set `LITELLM_LOCAL_MODEL_COST_MAP=True` to use LiteLLM's bundled cost metadata. Custom deployments may require explicit context-window and cost-tracking configuration as described in [local models](../models/local_models.md).
+
+This is an application-level governance control, not a network sandbox or a tamper-resistant administrator boundary. Protect the policy file and environment settings from untrusted changes; enforce network egress, identity and resource access separately. The example does not certify any provider or endpoint as approved by Sopra Steria.
+
 ## Default config files
 
 ```bash

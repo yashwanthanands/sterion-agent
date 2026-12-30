@@ -8,6 +8,7 @@ import os
 import threading
 
 from sterion_agent import Model
+from sterion_agent.models.policy import enforce_adapter, enforce_request
 from sterion_agent.utils.security import register_secrets
 
 
@@ -50,7 +51,10 @@ def get_model(input_model_name: str | None = None, config: dict | None = None) -
     config = copy.deepcopy(config)
     config["model_name"] = resolved_model_name
 
-    model_class = get_model_class(resolved_model_name, config.pop("model_class", ""))
+    adapter = config.pop("model_class", "")
+    enforce_adapter(adapter)
+    enforce_request(resolved_model_name, config.get("model_kwargs", {}))
+    model_class = get_model_class(resolved_model_name, adapter)
 
     if (
         any(s in resolved_model_name.lower() for s in ["anthropic", "sonnet", "opus", "claude"])
@@ -97,6 +101,7 @@ def get_model_class(model_name: str, model_class: str = "") -> type:
     it takes precedence over the `model_name`.
     Otherwise, the model_name is used to select the best model class.
     """
+    enforce_adapter(model_class)
     if model_class:
         full_path = _MODEL_CLASS_MAPPING.get(model_class, model_class)
         try:

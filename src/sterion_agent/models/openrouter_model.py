@@ -10,6 +10,7 @@ from pydantic import BaseModel
 
 from sterion_agent.exceptions import FormatError
 from sterion_agent.models import GLOBAL_MODEL_STATS
+from sterion_agent.models.policy import deny_unmanaged_adapter
 from sterion_agent.models.utils.actions_toolcall import (
     BASH_TOOL,
     format_toolcall_observation_messages,
@@ -62,6 +63,7 @@ class OpenRouterModel:
     """Extra API arguments for `query_text`. Tools stay declared (needed for tool call history), but cannot be called."""
 
     def __init__(self, **kwargs):
+        deny_unmanaged_adapter()
         register_secrets(kwargs)
         self.config = OpenRouterModelConfig(**kwargs)
         self._api_url = "https://openrouter.ai/api/v1/chat/completions"
@@ -70,6 +72,7 @@ class OpenRouterModel:
     @cached_property
     def context_window(self) -> int:
         """Max input tokens: `config.context_window`, else from OpenRouter's models API."""
+        deny_unmanaged_adapter()
         if self.config.context_window:
             return self.config.context_window
         try:
@@ -81,6 +84,7 @@ class OpenRouterModel:
             raise ValueError("Please set `model.context_window`.") from e
 
     def _query(self, messages: list[dict[str, str]], **kwargs):
+        deny_unmanaged_adapter()
         headers = {
             "Authorization": f"Bearer {self._api_key}",
             "Content-Type": "application/json",

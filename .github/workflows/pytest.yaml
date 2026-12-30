@@ -4,10 +4,7 @@ on:
   push:
     branches:
       - main
-      - 'feature/sterion-rebranding'
   pull_request:
-    branches:
-      - main
 
 permissions:
   contents: read
@@ -18,8 +15,13 @@ jobs:
     env:
       STERION_GLOBAL_CONFIG_DIR: ${{ runner.temp }}/sterion
       STERION_CONFIGURED: 'true'
+      LITELLM_LOCAL_MODEL_COST_MAP: 'True'
+      HF_HUB_OFFLINE: '1'
+      HF_DATASETS_OFFLINE: '1'
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
@@ -27,7 +29,12 @@ jobs:
         run: python -m pip install -e '.[dev]'
       - name: Run existing offline unit and CLI tests
         run: |
-          pytest -v -m 'not slow' --cov --cov-branch --cov-report=xml tests/agents/test_default.py tests/agents/test_interactive.py tests/context tests/utils tests/run/test_save.py tests/run/test_cli_integration.py tests/run/test_extra_config.py tests/test_init.py
+          pytest -m "not slow" --cov --cov-branch --cov-report=xml tests/ \
+            --ignore=tests/test_fire.py \
+            --ignore=tests/environments/test_docker.py \
+            --ignore=tests/environments/test_singularity.py \
+            --ignore=tests/environments/extra/test_swerex_docker.py \
+            --ignore=tests/environments/extra/test_bubblewrap.py
       - name: Check CLI
         run: |
           sterion --help

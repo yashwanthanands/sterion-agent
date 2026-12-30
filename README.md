@@ -35,10 +35,10 @@ The default execution mode requests approval for commands. The local execution e
 
 ```bash
 pip install -e '.[dev]'
-pytest -m "not slow" tests/agents/test_default.py tests/agents/test_interactive.py tests/context tests/utils tests/run/test_save.py tests/run/test_cli_integration.py tests/run/test_extra_config.py tests/test_init.py
+pytest -m "not slow" tests/ --ignore=tests/test_fire.py --ignore=tests/environments/test_docker.py --ignore=tests/environments/test_singularity.py --ignore=tests/environments/extra/test_swerex_docker.py --ignore=tests/environments/extra/test_bubblewrap.py
 ```
 
-Some environment and integration tests require external tools or provider credentials. Review the existing suite before running it. Never run provider integration or paid API tests without explicit approval. The pull request workflow runs the reviewed offline subset only.
+Some environment and integration tests require external tools or provider credentials. Review the existing suite before running it. Never run provider integration or paid API tests without explicit approval. The pull request workflow runs the non-slow offline suite, including mocked model tests. Missing optional environment SDKs are skipped.
 
 ## Documentation
 

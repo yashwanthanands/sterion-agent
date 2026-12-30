@@ -5,6 +5,7 @@ from pydantic import BaseModel
 from swerex.deployment.modal import ModalDeployment
 from swerex.runtime.abstract import Command as RexCommand
 
+from sterion_agent.environments.policy import deny_unmanaged_environment
 from sterion_agent.exceptions import Submitted
 from sterion_agent.utils.security import redact, safe_command_env
 from sterion_agent.utils.serialize import recursive_merge
@@ -50,6 +51,7 @@ class SwerexModalEnvironment:
 
         See `SwerexModalEnvironmentConfig` for keyword arguments.
         """
+        deny_unmanaged_environment()
         self.config = SwerexModalEnvironmentConfig(**kwargs)
         self.deployment = ModalDeployment(
             image=self.config.image,
@@ -63,6 +65,7 @@ class SwerexModalEnvironment:
 
     def execute(self, action: dict, cwd: str = "", *, timeout: int | None = None) -> dict[str, Any]:
         """Execute a command in the environment and return the raw output."""
+        deny_unmanaged_environment()
         command = action.get("command", "") if isinstance(action, dict) else action
         try:
             result = asyncio.run(

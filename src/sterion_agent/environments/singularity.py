@@ -11,6 +11,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
+from sterion_agent.environments.policy import deny_unmanaged_environment
 from sterion_agent.exceptions import Submitted
 from sterion_agent.utils.security import redact, safe_command_env
 from sterion_agent.utils.serialize import recursive_merge
@@ -40,6 +41,7 @@ class SingularityEnvironment:
         self, *, config_class: type = SingularityEnvironmentConfig, logger: logging.Logger | None = None, **kwargs
     ):
         """Singularity environment. See `SingularityEnvironmentConfig` for kwargs."""
+        deny_unmanaged_environment()
         self.logger = logger or logging.getLogger("sterion_agent.environment")
         self.config = config_class(**kwargs)
         self.sandbox_dir = self._build_sandbox()
@@ -82,6 +84,7 @@ class SingularityEnvironment:
 
     def execute(self, action: dict, cwd: str = "", *, timeout: int | None = None) -> dict[str, Any]:
         """Execute a command in a Singularity container and return the result as a dict."""
+        deny_unmanaged_environment()
         command = action.get("command", "")
         cmd = [self.config.executable, *self.config.global_args, "exec", *self.config.exec_args]
 
@@ -135,7 +138,8 @@ class SingularityEnvironment:
             )
 
     def cleanup(self):
-        shutil.rmtree(self.sandbox_dir, ignore_errors=True)
+        if getattr(self, "sandbox_dir", None) is not None:
+            shutil.rmtree(self.sandbox_dir, ignore_errors=True)
 
     def __del__(self):
         """Cleanup sandbox when object is destroyed."""

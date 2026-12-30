@@ -13,8 +13,9 @@ from pydantic import BaseModel
 
 from sterion_agent import Environment, Model, __version__
 from sterion_agent.context import get_context_manager
+from sterion_agent.environments.policy import enforce_environment_instance
 from sterion_agent.exceptions import FormatError, InterruptAgentFlow, LimitsExceeded, TimeExceeded
-from sterion_agent.models.policy import enforce_model_instance
+from sterion_agent.models.policy import enforce_model_instance, enterprise_mode_enabled
 from sterion_agent.utils.security import redact, register_secrets
 from sterion_agent.utils.serialize import recursive_merge
 
@@ -47,6 +48,7 @@ class DefaultAgent:
         self.messages: list[dict] = []
         enforce_model_instance(model)
         self.model = model
+        enforce_environment_instance(env)
         self.env = env
         for component in (model, env):
             if isinstance(getattr(component, "config", None), BaseModel):
@@ -101,10 +103,19 @@ class DefaultAgent:
     def run(self, task: str = "", **kwargs) -> dict:
         """Run step() until agent is finished. Returns dictionary with exit_status, submission keys."""
         enforce_model_instance(self.model)
+        enforce_environment_instance(self.env)
         self.extra_template_vars |= {"task": task, **kwargs}
         self.messages = []
+        system_prompt = self._render_template(self.config.system_template)
+        if enterprise_mode_enabled():
+            system_prompt += (
+                "\nEnterprise execution policy: commands run in /workspace with no network or host shell. "
+                "Use one executable with literal arguments per action; no pipes, redirects, shell expansion or chaining. "
+                "Use administrator-approved commands only. Higher-risk commands require explicit human approval. "
+                "Do not try to bypass denied commands."
+            )
         self.add_messages(
-            self.model.format_message(role="system", content=self._render_template(self.config.system_template)),
+            self.model.format_message(role="system", content=system_prompt),
             self.model.format_message(role="user", content=self._render_template(self.config.instance_template)),
         )
         while True:
@@ -167,6 +178,7 @@ class DefaultAgent:
 
     def execute_actions(self, message: dict) -> list[dict]:
         """Execute actions in message, add observation messages, return them."""
+        enforce_environment_instance(self.env)
         outputs = [self.env.execute(action) for action in message.get("extra", {}).get("actions", [])]
         return self.add_messages(*self.model.format_observation_messages(message, outputs, self.get_template_vars()))
 

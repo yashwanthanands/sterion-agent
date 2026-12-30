@@ -137,6 +137,37 @@ models:
 
 This is an application-level governance control, not a network sandbox or a tamper-resistant administrator boundary. Protect the policy file and environment settings from untrusted changes; enforce network egress, identity and resource access separately. The example does not certify any provider or endpoint as approved by Sopra Steria.
 
+## Enterprise command execution policy
+
+When `STERION_ENTERPRISE_MODE=true`, Sterion selects the dedicated `enterprise` execution environment instead of the normal local shell. Other environment adapters and custom agents are rejected. This does not change non-enterprise usage.
+
+Enterprise execution requires Linux (or a compatible, administrator-approved WSL Linux environment) and `/usr/bin/bwrap` with support for user, PID and network namespaces and `--disable-userns`. If the sandbox cannot start, commands are not executed on the host. The model still runs outside the command sandbox under the [enterprise model and provider policy](#enterprise-model-and-provider-policy).
+
+Configure a dedicated repository working copy and administrator-managed command policy outside that working copy:
+
+```bash
+export STERION_ENTERPRISE_MODE=true
+export STERION_WORKSPACE_ROOT=/home/developer/work/sterion-project
+export STERION_COMMAND_POLICY_FILE=/etc/sterion/commands.json
+```
+
+The policy is JSON, with two required lists. Example (review before using):
+
+```json
+{
+  "allow": ["pwd", "ls -la", "echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT"],
+  "approve": ["ls", "cat", "grep", "git", "python3", "sed", "mvn"]
+}
+```
+
+- `allow` authorizes only an exact command argument vector (quoting and argument spacing are normalized). `approve` lists executable names for explicit, one-time human approval of other invocations. Anything else is denied. Missing or malformed policies deny execution. Policies are reloaded at execution time.
+- Approval requires an interactive terminal and typing `APPROVE`. Agent-supplied approval flags, `--yolo`, existing action whitelists, and unattended runs cannot bypass this check. The ordinary interactive confirmation is replaced by the enterprise policy when enterprise mode is enabled.
+- Commands are a single executable with literal arguments, resolved under `/usr/bin`. Shell chaining, pipes, redirections, shell expansion, direct shell launch and direct invocation of blocked tools (including `sudo`, `rm`, `dd`, `mount`, and common network clients) are not supported. Use individual commands. A permitted interpreter or build tool can still execute repository code and modify or delete workspace files; approve such commands carefully. This is not a universal destructive-operation detector.
+- The approved repository is mounted writable at `/workspace`; system runtime directories are read-only, `/tmp` is ephemeral, and host home/config directories, credentials, and command network access are not forwarded. Nested mounts, special files and multiply linked files are rejected. Use a dedicated working copy without external hard links, credentials, or sensitive files. The working directory must resolve inside that copy. Existing configured environment variables are ignored in enterprise mode.
+- The sandbox intentionally does not mount host user tool caches, arbitrary tool paths, secrets or the full `/etc`. Build tools and dependencies must already be available in the managed runtime; downloads are not supported in commands. Check tool compatibility and namespace enforcement on the target Linux host before production use.
+
+The administrator must control the environment variables, policy files, workspace and runtime software. The policy is not a defence against a user who can modify the Sterion process, its environment or kernel, or a concurrently modified host workspace. Do not mount sensitive data in the workspace. Resource quotas and enterprise audit logging are separate controls.
+
 ## Default config files
 
 ```bash

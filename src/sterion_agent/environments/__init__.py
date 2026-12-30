@@ -4,9 +4,12 @@ import copy
 import importlib
 
 from sterion_agent import Environment
+from sterion_agent.environments.policy import ENTERPRISE_CLASS, deny_unmanaged_environment
+from sterion_agent.models.policy import enterprise_mode_enabled
 from sterion_agent.utils.security import register_secrets
 
 _ENVIRONMENT_MAPPING = {
+    "enterprise": ENTERPRISE_CLASS,
     "docker": "sterion_agent.environments.docker.DockerEnvironment",
     "singularity": "sterion_agent.environments.singularity.SingularityEnvironment",
     "local": "sterion_agent.environments.local.LocalEnvironment",
@@ -18,6 +21,11 @@ _ENVIRONMENT_MAPPING = {
 
 
 def get_environment_class(spec: str) -> type[Environment]:
+    if enterprise_mode_enabled():
+        if spec in ("", "local", "sterion_agent.environments.local.LocalEnvironment", "enterprise", ENTERPRISE_CLASS):
+            spec = "enterprise"
+        else:
+            deny_unmanaged_environment()
     full_path = _ENVIRONMENT_MAPPING.get(spec, spec)
     try:
         module_name, class_name = full_path.rsplit(".", 1)

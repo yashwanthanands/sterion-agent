@@ -22,6 +22,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
+from sterion_agent.environments.policy import deny_unmanaged_environment
 from sterion_agent.exceptions import Submitted
 from sterion_agent.utils.security import redact, safe_command_env
 from sterion_agent.utils.serialize import recursive_merge
@@ -74,6 +75,7 @@ class BubblewrapEnvironment:
         """This class executes bash commands in a bubblewrap environment and a separate working
         directory for each environment. See `BubblewrapEnvironmentConfig` for kwargs.
         """
+        deny_unmanaged_environment()
         self.logger = logger or logging.getLogger("sterion_agent.environment")
         self.config = config_class(**kwargs)
         self.working_dir = Path(tempfile.gettempdir()) / f"sterion_agent-{uuid.uuid4().hex[:8]}"
@@ -81,6 +83,7 @@ class BubblewrapEnvironment:
 
     def execute(self, action: dict, cwd: str = "", *, timeout: int | None = None) -> dict[str, Any]:
         """Execute a command in the bubblewrap environment and return the result as a dict."""
+        deny_unmanaged_environment()
         command = action.get("command", "")
         cwd = cwd or self.config.cwd or str(self.working_dir)
 
@@ -133,7 +136,7 @@ class BubblewrapEnvironment:
             )
 
     def cleanup(self):
-        if self.working_dir.exists():
+        if getattr(self, "working_dir", None) is not None and self.working_dir.exists():
             shutil.rmtree(self.working_dir)
 
     def __del__(self):

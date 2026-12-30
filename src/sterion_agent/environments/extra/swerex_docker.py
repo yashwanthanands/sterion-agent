@@ -5,6 +5,7 @@ from pydantic import BaseModel
 from swerex.deployment.docker import DockerDeployment
 from swerex.runtime.abstract import Command as RexCommand
 
+from sterion_agent.environments.policy import deny_unmanaged_environment
 from sterion_agent.exceptions import Submitted
 from sterion_agent.utils.security import redact
 from sterion_agent.utils.serialize import recursive_merge
@@ -23,12 +24,14 @@ class SwerexDockerEnvironmentConfig(BaseModel):
 class SwerexDockerEnvironment:
     def __init__(self, **kwargs):
         """This class executes bash commands in a Docker container using SWE-ReX for sandboxing."""
+        deny_unmanaged_environment()
         self.config = SwerexDockerEnvironmentConfig(**kwargs)
         self.deployment = DockerDeployment(image=self.config.image, **self.config.deployment_extra_kwargs)
         asyncio.run(self.deployment.start())
 
     def execute(self, action: dict, cwd: str = "", *, timeout: int | None = None) -> dict[str, Any]:
         """Execute a command in the environment and return the raw output."""
+        deny_unmanaged_environment()
         command = action.get("command", "")
         try:
             result = asyncio.run(

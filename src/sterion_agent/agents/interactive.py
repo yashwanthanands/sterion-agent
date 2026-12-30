@@ -15,7 +15,9 @@ from rich.rule import Rule
 
 from sterion_agent.agents.default import AgentConfig, DefaultAgent
 from sterion_agent.agents.utils.prompt_user import _multiline_prompt, prompt_session
+from sterion_agent.environments.policy import enforce_environment_instance
 from sterion_agent.exceptions import LimitsExceeded, Submitted, TimeExceeded, UserInterruption
+from sterion_agent.models.policy import enterprise_mode_enabled
 from sterion_agent.models.utils.content_string import get_content_string
 from sterion_agent.utils.security import redact
 
@@ -124,6 +126,7 @@ class InteractiveAgent(DefaultAgent):
 
     def execute_actions(self, message: dict) -> list[dict]:
         # Override to handle user confirmation and confirm_exit, with try/finally to preserve partial outputs
+        enforce_environment_instance(self.env)
         actions = message.get("extra", {}).get("actions", [])
         commands = [action["command"] for action in actions]
         outputs = []
@@ -164,7 +167,7 @@ class InteractiveAgent(DefaultAgent):
         return self.config.mode == "confirm" and not any(re.match(r, action) for r in self.config.whitelist_actions)
 
     def _ask_confirmation_or_interrupt(self, commands: list[str]) -> None:
-        if not any(self._should_ask_confirmation(c) for c in commands):
+        if enterprise_mode_enabled() or not any(self._should_ask_confirmation(c) for c in commands):
             return
         prompt = (
             f"[bold yellow]Execute {len(commands)} action(s)?[/] [green][bold]Enter[/] to confirm[/], "

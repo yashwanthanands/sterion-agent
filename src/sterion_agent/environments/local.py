@@ -6,6 +6,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
+from sterion_agent.environments.policy import deny_unmanaged_environment
 from sterion_agent.exceptions import Submitted
 from sterion_agent.utils.security import redact, safe_command_env
 from sterion_agent.utils.serialize import recursive_merge
@@ -20,10 +21,12 @@ class LocalEnvironmentConfig(BaseModel):
 class LocalEnvironment:
     def __init__(self, *, config_class: type = LocalEnvironmentConfig, **kwargs):
         """This class executes bash commands directly on the local machine."""
+        deny_unmanaged_environment()
         self.config = config_class(**kwargs)
 
     def execute(self, action: dict, cwd: str = "", *, timeout: int | None = None) -> dict[str, Any]:
         """Execute a command in the local environment and return the result as a dict."""
+        deny_unmanaged_environment()
         command = action.get("command", "")
         cwd = cwd or self.config.cwd or os.getcwd()
         try:

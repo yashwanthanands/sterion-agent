@@ -8,6 +8,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
+from sterion_agent.environments.policy import deny_unmanaged_environment
 from sterion_agent.exceptions import Submitted
 from sterion_agent.utils.security import redact, safe_command_env
 from sterion_agent.utils.serialize import recursive_merge
@@ -54,6 +55,7 @@ class DockerEnvironment:
         """This class executes bash commands in a Docker container using direct docker commands.
         See `DockerEnvironmentConfig` for keyword arguments.
         """
+        deny_unmanaged_environment()
         self.logger = logger or logging.getLogger("sterion_agent.environment")
         self.container_id: str | None = None
         self.config = config_class(**kwargs)
@@ -101,6 +103,7 @@ class DockerEnvironment:
 
     def execute(self, action: dict, cwd: str = "", *, timeout: int | None = None) -> dict[str, Any]:
         """Execute a command in the Docker container and return the result as a dict."""
+        deny_unmanaged_environment()
         command = action.get("command", "")
         cwd = cwd or self.config.cwd
         assert self.container_id, "Container not started"

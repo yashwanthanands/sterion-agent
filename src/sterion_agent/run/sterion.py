@@ -15,7 +15,9 @@ from sterion_agent.agents import get_agent
 from sterion_agent.agents.utils.prompt_user import _multiline_prompt
 from sterion_agent.config import builtin_config_dir, get_config_from_spec
 from sterion_agent.environments import get_environment
+from sterion_agent.environments.policy import workspace_root
 from sterion_agent.models import get_model
+from sterion_agent.models.policy import enterprise_mode_enabled
 from sterion_agent.run.utilities.config import (
     configure_if_first_time,
     print_model_limits,
@@ -100,7 +102,7 @@ def main(
     config = recursive_merge(*configs)
 
     console.print(redact(f"Model: {config.get('model', {}).get('model_name') or os.getenv('STERION_MODEL_NAME', 'not configured')}"), markup=False)
-    console.print(f"Workspace: {Path.cwd()}", markup=False)
+    console.print(f"Workspace: {workspace_root() if enterprise_mode_enabled() else Path.cwd()}", markup=False)
     console.print(f"Execution mode: {config.get('agent', {}).get('mode', 'confirm')}", markup=False)
 
     if (run_task := config.get("run", {}).get("task", UNSET)) is UNSET:

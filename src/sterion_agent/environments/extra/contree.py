@@ -12,6 +12,7 @@ from contree_sdk.sdk.objects.image import ContreeImageSync
 from pydantic import BaseModel
 
 from sterion_agent import Environment
+from sterion_agent.environments.policy import deny_unmanaged_environment
 from sterion_agent.exceptions import Submitted
 from sterion_agent.utils.security import redact, safe_command_env
 from sterion_agent.utils.serialize import recursive_merge
@@ -58,6 +59,7 @@ class ContreeEnvironment(Environment):
         """This class executes bash commands in a [ConTree](https://contree.dev) container
         using [contree-sdk](https://github.com/nebius/contree-sdk)"""
 
+        deny_unmanaged_environment()
         self.config: ContreeEnvironmentConfig = config_class(**kwargs)
         self.logger = logging.getLogger("sterion_agent.environment")
 
@@ -86,6 +88,7 @@ class ContreeEnvironment(Environment):
 
     def execute(self, action: dict, cwd: str = "", *, timeout: int | None = None) -> ExecutionResult:
         """Execute a command in the environment and return the raw output."""
+        deny_unmanaged_environment()
         command = action.get("command")
 
         env = {k: v for k in self.config.forward_env if (v := os.getenv(k)) is not None}

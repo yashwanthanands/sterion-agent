@@ -77,8 +77,8 @@ def _run_benchmark(
         env=os.environ
         | {
             "PYTHONPATH": str(package_dir.parent),
-            "MSWEA_GLOBAL_CONFIG_DIR": str(tmp_path / "global_config"),
-            "MSWEA_SILENT_STARTUP": "1",
+            "STERION_GLOBAL_CONFIG_DIR": str(tmp_path / "global_config"),
+            "STERION_SILENT_STARTUP": "1",
             "HF_HOME": str(tmp_path / "hf_cache"),
             "HF_HUB_OFFLINE": "1",
             "HF_DATASETS_OFFLINE": "1",

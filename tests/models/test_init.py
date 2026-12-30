@@ -13,17 +13,17 @@ class TestGetModelName:
 
     def test_input_model_name_takes_precedence(self):
         """Test that explicit input_model_name overrides all other sources."""
-        with patch.dict(os.environ, {"MSWEA_MODEL_NAME": "env-model"}):
+        with patch.dict(os.environ, {"STERION_MODEL_NAME": "env-model"}):
             assert get_model_name("input-model", self.CONFIG_WITH_MODEL_NAME) == "input-model"
 
     def test_config_takes_precedence_over_env(self):
         """Test that config takes precedence over environment variable."""
-        with patch.dict(os.environ, {"MSWEA_MODEL_NAME": "env-model"}):
+        with patch.dict(os.environ, {"STERION_MODEL_NAME": "env-model"}):
             assert get_model_name(None, self.CONFIG_WITH_MODEL_NAME) == "config-model"
 
     def test_env_var_fallback(self):
         """Test that environment variable is used when no config provided."""
-        with patch.dict(os.environ, {"MSWEA_MODEL_NAME": "env-model"}):
+        with patch.dict(os.environ, {"STERION_MODEL_NAME": "env-model"}):
             assert get_model_name(None, {}) == "env-model"
 
     def test_config_fallback(self):
@@ -141,31 +141,31 @@ class TestGetModel:
 
 class TestGlobalModelStats:
     def test_prints_cost_limit_when_set(self, capsys):
-        """Test that cost limit is printed when MSWEA_GLOBAL_COST_LIMIT is set."""
-        with patch.dict(os.environ, {"MSWEA_GLOBAL_COST_LIMIT": "5.5"}, clear=True):
+        """Test that cost limit is printed when STERION_GLOBAL_COST_LIMIT is set."""
+        with patch.dict(os.environ, {"STERION_GLOBAL_COST_LIMIT": "5.5"}, clear=True):
             GlobalModelStats()
             captured = capsys.readouterr()
             assert "Global cost/call limit: $5.5000 / 0" in captured.out
 
     def test_prints_call_limit_when_set(self, capsys):
-        """Test that call limit is printed when MSWEA_GLOBAL_CALL_LIMIT is set."""
-        with patch.dict(os.environ, {"MSWEA_GLOBAL_CALL_LIMIT": "10"}, clear=True):
+        """Test that call limit is printed when STERION_GLOBAL_CALL_LIMIT is set."""
+        with patch.dict(os.environ, {"STERION_GLOBAL_CALL_LIMIT": "10"}, clear=True):
             GlobalModelStats()
             captured = capsys.readouterr()
             assert "Global cost/call limit: $0.0000 / 10" in captured.out
 
     def test_prints_both_limits_when_both_set(self, capsys):
         """Test that both limits are printed when both environment variables are set."""
-        with patch.dict(os.environ, {"MSWEA_GLOBAL_COST_LIMIT": "2.5", "MSWEA_GLOBAL_CALL_LIMIT": "5"}, clear=True):
+        with patch.dict(os.environ, {"STERION_GLOBAL_COST_LIMIT": "2.5", "STERION_GLOBAL_CALL_LIMIT": "5"}, clear=True):
             GlobalModelStats()
             captured = capsys.readouterr()
             assert "Global cost/call limit: $2.5000 / 5" in captured.out
 
     def test_no_print_when_silent_startup_set(self, capsys):
-        """Test that limits are not printed when MSWEA_SILENT_STARTUP is set."""
+        """Test that limits are not printed when STERION_SILENT_STARTUP is set."""
         with patch.dict(
             os.environ,
-            {"MSWEA_GLOBAL_COST_LIMIT": "5.0", "MSWEA_GLOBAL_CALL_LIMIT": "10", "MSWEA_SILENT_STARTUP": "1"},
+            {"STERION_GLOBAL_COST_LIMIT": "5.0", "STERION_GLOBAL_CALL_LIMIT": "10", "STERION_SILENT_STARTUP": "1"},
             clear=True,
         ):
             GlobalModelStats()
@@ -181,7 +181,7 @@ class TestGlobalModelStats:
 
     def test_no_print_when_limits_are_zero(self, capsys):
         """Test that nothing is printed when limits are explicitly set to zero."""
-        with patch.dict(os.environ, {"MSWEA_GLOBAL_COST_LIMIT": "0", "MSWEA_GLOBAL_CALL_LIMIT": "0"}, clear=True):
+        with patch.dict(os.environ, {"STERION_GLOBAL_COST_LIMIT": "0", "STERION_GLOBAL_CALL_LIMIT": "0"}, clear=True):
             GlobalModelStats()
             captured = capsys.readouterr()
             assert "Global cost/call limit" not in captured.out

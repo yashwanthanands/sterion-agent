@@ -19,7 +19,7 @@ def mock_response():
     """Create a mock successful OpenRouter API response."""
     # Response must include bash block to avoid FormatError from parse_action
     return {
-        "choices": [{"message": {"content": "```mswea_bash_command\necho '2+2 equals 4'\n```"}}],
+        "choices": [{"message": {"content": "```sterion_bash_command\necho '2+2 equals 4'\n```"}}],
         "usage": {
             "prompt_tokens": 16,
             "completion_tokens": 13,
@@ -41,7 +41,7 @@ def mock_response_no_cost():
     """Create a mock OpenRouter API response without cost information."""
     # Response must include bash block to avoid FormatError from parse_action
     return {
-        "choices": [{"message": {"content": "```mswea_bash_command\necho '2+2 equals 4'\n```"}}],
+        "choices": [{"message": {"content": "```sterion_bash_command\necho '2+2 equals 4'\n```"}}],
         "usage": {"prompt_tokens": 16, "completion_tokens": 13, "total_tokens": 29},
     }
 
@@ -82,7 +82,7 @@ def test_openrouter_model_successful_query(mock_response):
             assert payload["temperature"] == 0.7
 
             # Verify response
-            assert result["content"] == "```mswea_bash_command\necho '2+2 equals 4'\n```"
+            assert result["content"] == "```sterion_bash_command\necho '2+2 equals 4'\n```"
             assert result["extra"]["actions"] == [{"command": "echo '2+2 equals 4'"}]
             assert result["extra"]["response"] == mock_response
 
@@ -128,7 +128,7 @@ def test_openrouter_model_no_cost_information(mock_response_no_cost):
                 model.query(messages)
 
             assert "No valid cost information available" in str(exc_info.value)
-            assert "MSWEA_COST_TRACKING='ignore_errors'" in str(exc_info.value)
+            assert "STERION_COST_TRACKING='ignore_errors'" in str(exc_info.value)
 
 
 def test_openrouter_model_free_model_zero_cost(mock_response_no_cost):
@@ -149,7 +149,7 @@ def test_openrouter_model_free_model_zero_cost(mock_response_no_cost):
             result = model.query(messages)
 
             # Verify response
-            assert result["content"] == "```mswea_bash_command\necho '2+2 equals 4'\n```"
+            assert result["content"] == "```sterion_bash_command\necho '2+2 equals 4'\n```"
             assert result["extra"]["actions"] == [{"command": "echo '2+2 equals 4'"}]
             assert result["extra"]["response"] == mock_response_no_cost
 
@@ -169,7 +169,7 @@ def test_openrouter_model_free_model_zero_cost(mock_response_no_cost):
 def test_openrouter_model_invalid_cost_still_raises(usage):
     """Regression for #977: cost 0/None without a usable upstream cost must still raise."""
     response = {
-        "choices": [{"message": {"content": "```mswea_bash_command\necho '2+2 equals 4'\n```"}}],
+        "choices": [{"message": {"content": "```sterion_bash_command\necho '2+2 equals 4'\n```"}}],
         "usage": usage,
     }
     with patch.dict(os.environ, {"OPENROUTER_API_KEY": "test-key"}):
@@ -188,7 +188,7 @@ def test_openrouter_model_zero_cost_with_upstream_cost_details():
     """Regression for #977: OpenRouter can report cost 0 for a billed call but tracks the actual
     spend in usage.cost_details.upstream_inference_cost; that value should be used."""
     response = {
-        "choices": [{"message": {"content": "```mswea_bash_command\necho '2+2 equals 4'\n```"}}],
+        "choices": [{"message": {"content": "```sterion_bash_command\necho '2+2 equals 4'\n```"}}],
         "usage": {
             "prompt_tokens": 16,
             "completion_tokens": 13,

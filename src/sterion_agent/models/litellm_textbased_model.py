@@ -5,7 +5,7 @@ from sterion_agent.models.utils.actions_text import format_observation_messages,
 
 
 class LitellmTextbasedModelConfig(LitellmModelConfig):
-    action_regex: str = r"```mswea_bash_command\s*\n(.*?)\n```"
+    action_regex: str = r"```sterion_bash_command\s*\n(.*?)\n```"
     """Regex to extract the action from the LM's output."""
     format_error_template: str = (
         "Please always provide EXACTLY ONE action in triple backticks, found {{actions|length}} actions."

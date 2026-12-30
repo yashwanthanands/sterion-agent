@@ -126,7 +126,7 @@ class TestGetConfigFromSpec:
             "LANG": "C",
             "PYTHONUTF8": "0",
             "PYTHONCOERCECLOCALE": "0",
-            "MSWEA_SILENT_STARTUP": "1",
+            "STERION_SILENT_STARTUP": "1",
         }
         code = (
             "from sterion_agent.config import get_config_from_spec; "

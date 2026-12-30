@@ -35,7 +35,7 @@ class LitellmModelConfig(BaseModel):
     """Max input tokens (used for context management). Looked up in LiteLLM's model registry if not set."""
     set_cache_control: Literal["default_end"] | None = None
     """Set explicit cache control markers, for example for Anthropic models"""
-    cost_tracking: Literal["default", "ignore_errors"] = os.getenv("MSWEA_COST_TRACKING", "default")
+    cost_tracking: Literal["default", "ignore_errors"] = os.getenv("STERION_COST_TRACKING", "default")
     """Cost tracking mode for this model. Can be "default" or "ignore_errors" (ignore errors/missing cost info)"""
     format_error_template: str = "{{ error }}"
     """Template used when the LM's output is not in the expected format."""
@@ -141,7 +141,7 @@ class LitellmModel:
                 msg = (
                     f"Error calculating cost for model {self.config.model_name}: {e}, perhaps it's not registered? "
                     "You can ignore this issue from your config file with cost_tracking: 'ignore_errors' or "
-                    "globally with export MSWEA_COST_TRACKING='ignore_errors'. "
+                    "globally with export STERION_COST_TRACKING='ignore_errors'. "
                     "Alternatively check the 'Cost tracking' section in the documentation at "
                     "https://klieret.short.gy/mini-local-models. "
                     " Still stuck? Please open a github issue at https://github.com/yashwanthanands/sterion-agent/issues/new!"

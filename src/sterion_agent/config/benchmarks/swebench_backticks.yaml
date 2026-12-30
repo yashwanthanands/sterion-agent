@@ -9,7 +9,7 @@ agent:
     <format_example>
     THOUGHT: Your reasoning and analysis here
 
-    ```mswea_bash_command
+    ```sterion_bash_command
     your_command_here
     ```
     </format_example>
@@ -70,14 +70,14 @@ agent:
     THOUGHT: Here I explain my reasoning process, analysis of the current situation,
     and what I'm trying to accomplish with the command below.
 
-    ```mswea_bash_command
+    ```sterion_bash_command
     your_command_here
     ```
     </format_example>
 
     Commands must be specified in a single bash code block:
 
-    ```mswea_bash_command
+    ```sterion_bash_command
     your_command_here
     ```
 
@@ -95,7 +95,7 @@ agent:
     <example_response>
     THOUGHT: I need to understand the structure of the repository first. Let me check what files are in the current directory to get a better understanding of the codebase.
 
-    ```mswea_bash_command
+    ```sterion_bash_command
     ls -la
     ```
     </example_response>
@@ -105,13 +105,13 @@ agent:
     <example_response>
     THOUGHT: I need to examine the codebase and then look at a specific file. I'll run multiple commands to do this.
 
-    ```mswea_bash_command
+    ```sterion_bash_command
     ls -la
     ```
 
     Now I'll read the file:
 
-    ```mswea_bash_command
+    ```sterion_bash_command
     cat file.txt
     ```
     </example_response>
@@ -119,7 +119,7 @@ agent:
     If you need to run multiple commands, either:
 
     1. Combine them in one block using && or ||
-    ```mswea_bash_command
+    ```sterion_bash_command
     command1 && command2 || echo "Error occurred"
     ```
 
@@ -159,7 +159,7 @@ agent:
     Step 3: Submit (EXACT command required)
     You MUST use this EXACT command to submit:
 
-    ```mswea_bash_command
+    ```sterion_bash_command
     echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT && cat patch.txt
     ```
 
@@ -235,7 +235,7 @@ model:
     <response_example>
     Here are some thoughts about why you want to perform the action.
 
-    ```mswea_bash_command
+    ```sterion_bash_command
     <action>
     ```
     </response_example>

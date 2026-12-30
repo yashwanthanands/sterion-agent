@@ -174,12 +174,12 @@ class DefaultAgent:
                     "agent": self.config.model_dump(mode="json"),
                     "agent_type": f"{self.__class__.__module__}.{self.__class__.__name__}",
                 },
-                "mini_version": __version__,
+                "sterion_version": __version__,
                 "exit_status": last_extra.get("exit_status", ""),
                 "submission": last_extra.get("submission", ""),
             },
             "messages": self.messages,
-            "trajectory_format": "mini-swe-agent-1.1",
+            "trajectory_format": "sterion-agent-1.1",
         }
         return recursive_merge(
             agent_data, self.model.serialize(), self.env.serialize(), self.context.serialize(), *extra_dicts

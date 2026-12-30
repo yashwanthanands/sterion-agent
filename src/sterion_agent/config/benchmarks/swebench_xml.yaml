@@ -9,7 +9,7 @@ agent:
     <format_example>
     THOUGHT: Your reasoning and analysis here
 
-    <mswea_bash_command>your_command_here</mswea_bash_command>
+    <sterion_bash_command>your_command_here</sterion_bash_command>
     </format_example>
 
     Failure to follow these rules will cause your response to be rejected.
@@ -68,16 +68,16 @@ agent:
     THOUGHT: Here I explain my reasoning process, analysis of the current situation,
     and what I'm trying to accomplish with the command below.
 
-    <mswea_bash_command>your_command_here</mswea_bash_command></format_example>
+    <sterion_bash_command>your_command_here</sterion_bash_command></format_example>
     Commands must be specified in a single bash XML tag:
 
-    <mswea_bash_command>your_command_here</mswea_bash_command>
+    <sterion_bash_command>your_command_here</sterion_bash_command>
 
     **CRITICAL REQUIREMENTS:**
 
     - Your response SHOULD include a THOUGHT section explaining your reasoning
-    - Your response MUST include EXACTLY ONE mswea_bash_command tag
-    - This bash mswea_bash_command MUST contain EXACTLY ONE command (or a set of commands connected with && or ||)
+    - Your response MUST include EXACTLY ONE sterion_bash_command tag
+    - This bash sterion_bash_command MUST contain EXACTLY ONE command (or a set of commands connected with && or ||)
     - If you include zero or multiple tags, or no command at all, YOUR RESPONSE WILL FAIL
     - Do NOT try to run multiple independent commands in separate blocks in one response
     - Directory or environment variable changes are not persistent. Every action is executed in a new subshell.
@@ -88,7 +88,7 @@ agent:
     <example_response>
     THOUGHT: I need to understand the structure of the repository first. Let me check what files are in the current directory to get a better understanding of the codebase.
 
-    <mswea_bash_command>ls -la</mswea_bash_command>
+    <sterion_bash_command>ls -la</sterion_bash_command>
     </example_response>
 
     Example of an INCORRECT response:
@@ -96,18 +96,18 @@ agent:
     <example_response>
     THOUGHT: I need to examine the codebase and then look at a specific file. I'll run multiple commands to do this.
 
-    <mswea_bash_command>ls -la</mswea_bash_command>
+    <sterion_bash_command>ls -la</sterion_bash_command>
 
     Now I'll read the file:
 
-    <mswea_bash_command>cat file.txt</mswea_bash_command>
+    <sterion_bash_command>cat file.txt</sterion_bash_command>
     </example_response>
 
     If you need to run multiple commands, either:
 
     1. Combine them in one block using && or ||
 
-    <mswea_bash_command>command1 && command2 || echo "Error occurred"</mswea_bash_command>
+    <sterion_bash_command>command1 && command2 || echo "Error occurred"</sterion_bash_command>
 
     2. Wait for the first command to complete, see its output, then issue the next command in your following response.
 
@@ -145,7 +145,7 @@ agent:
     Step 3: Submit (EXACT command required)
     You MUST use this EXACT command to submit:
 
-    <mswea_bash_command>echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT && cat patch.txt</mswea_bash_command>
+    <sterion_bash_command>echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT && cat patch.txt</sterion_bash_command>
 
     If the command fails (nonzero exit status), it will not submit.
 
@@ -199,7 +199,7 @@ model:
     {{ output.output[-5000:] }}
     </output_tail>
     {%- endif -%}
-  action_regex: <mswea_bash_command>(.*?)</mswea_bash_command>
+  action_regex: <sterion_bash_command>(.*?)</sterion_bash_command>
   format_error_template: |
     {% if finish_reason is defined and finish_reason in ["length", "tool_calls"] -%}
     Your previous response reached the output token limit (finish_reason={{ finish_reason }}) before you produced a complete action, so it was cut off. Respond more concisely and provide exactly one action in the required format. If you need to think more, do so briefly.
@@ -212,14 +212,14 @@ model:
 
     Here is general guidance on how to format your response:
 
-    Please always provide EXACTLY ONE action in the `<mswea_bash_command>` block, found {{actions|length}} actions.
+    Please always provide EXACTLY ONE action in the `<sterion_bash_command>` block, found {{actions|length}} actions.
 
-    Please format your action in a `<mswea_bash_command>` block as shown in <response_example>.
+    Please format your action in a `<sterion_bash_command>` block as shown in <response_example>.
 
     <response_example>
     Here are some thoughts about why you want to perform the action.
 
-    <mswea_bash_command>ls -la</mswea_bash_command>
+    <sterion_bash_command>ls -la</sterion_bash_command>
     </response_example>
 
     If you have completed your assignment, please consult the first message about how to

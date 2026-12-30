@@ -96,7 +96,7 @@ class TrajectoryInspector(App):
 
     def __init__(self, trajectory_files: list[Path], show_reasoning: bool = True):
         css_path = os.environ.get(
-            "MSWEA_INSPECTOR_STYLE_PATH", str(Path(__file__).parent.parent.parent / "config" / "inspector.tcss")
+            "STERION_INSPECTOR_STYLE_PATH", str(Path(__file__).parent.parent.parent / "config" / "inspector.tcss")
         )
         self.__class__.CSS = Path(css_path).read_text()
 

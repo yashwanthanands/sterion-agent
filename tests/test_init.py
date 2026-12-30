@@ -10,8 +10,8 @@ def test_startup_banner_survives_non_utf8_stdout(tmp_path):
     env = {
         **os.environ,
         "PYTHONIOENCODING": "cp1252",
-        "MSWEA_SILENT_STARTUP": "",
-        "MSWEA_GLOBAL_CONFIG_DIR": str(tmp_path),
+        "STERION_SILENT_STARTUP": "",
+        "STERION_GLOBAL_CONFIG_DIR": str(tmp_path),
     }
     result = subprocess.run([sys.executable, "-c", "import sterion_agent"], capture_output=True, text=True, env=env)
     assert result.returncode == 0, result.stderr

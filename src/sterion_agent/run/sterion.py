@@ -19,8 +19,8 @@ from sterion_agent.models import get_model
 from sterion_agent.run.utilities.config import configure_if_first_time
 from sterion_agent.utils.serialize import UNSET, recursive_merge
 
-DEFAULT_CONFIG_FILE = Path(os.getenv("MSWEA_MINI_CONFIG_PATH", builtin_config_dir / "sterion.yaml"))
-DEFAULT_OUTPUT_FILE = global_config_dir / "last_mini_run.traj.json"
+DEFAULT_CONFIG_FILE = Path(os.getenv("STERION_CONFIG_PATH", builtin_config_dir / "sterion.yaml"))
+DEFAULT_OUTPUT_FILE = global_config_dir / "last_sterion_run.traj.json"
 
 
 _HELP_TEXT = """Run Sterion in your local environment.

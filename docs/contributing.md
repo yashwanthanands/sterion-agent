@@ -9,7 +9,7 @@ We happily accept contributions!
     - additional examples for the [cookbook](advanced/cookbook.md)
 - Support for more models (anything where `litellm` doesn't work out of the box)
 - Support for more environments & deployments (e.g., run it as a github action, etc.)
-- Take a look at the [issues](https://github.com/SWE-agent/mini-swe-agent/issues) and look for issues marked `good-first-issue` or `help-wanted` (please read the guidelines below first)
+- Take a look at the [issues](https://github.com/yashwanthanands/sterion-agent/issues) and look for issues marked `good-first-issue` or `help-wanted` (please read the guidelines below first)
 
 ## Design & Architecture
 
@@ -26,6 +26,6 @@ We happily accept contributions!
 
 Make sure to follow the dev setup instructions in [quickstart.md](quickstart.md).
 
-After that you can run `pytest` with `pytest -n auto` (this parallelizes the tests across all cores for speedup).
+Use the offline test command in the [README](https://github.com/yashwanthanands/sterion-agent/blob/main/README.md#developer-setup). Do not run live provider tests without explicit approval.
 
 {% include-markdown "_footer.md" %}

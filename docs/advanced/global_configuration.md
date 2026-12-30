@@ -1,6 +1,6 @@
 # Global configuration
 
-!!! abstract "Configuring mini"
+!!! abstract "Configuring Sterion"
 
     * This guide shows how to configure the `sterion` agent's global settings (API keys, default model, etc.).
       Basically anything that is set as environment variables or similar.

@@ -1,6 +1,6 @@
 # Cookbook
 
-!!! abstract "Remixing & extending mini"
+!!! abstract "Remixing & extending Sterion"
 
     * This guide shows how to mix the different components of the `sterion` agent to create your own custom version.
     * You might want to first take a look at the [control flow of the default agent](control_flow.md) first

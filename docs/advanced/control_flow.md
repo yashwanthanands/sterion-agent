@@ -7,7 +7,7 @@
 !!! abstract "Understanding the default agent"
 
     * This guide shows the control flow of the default agent.
-    * After this, you're ready to [remix & extend mini](cookbook.md)
+    * After this, you're ready to [remix & extend Sterion](cookbook.md)
 
 The following diagram shows the control flow of the sterion agent:
 

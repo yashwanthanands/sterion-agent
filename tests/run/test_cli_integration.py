@@ -52,7 +52,7 @@ def test_configure_if_first_time_called():
         mock_configure.assert_called_once()
 
 
-def test_mini_command_calls_run_interactive():
+def test_sterion_command_calls_run_interactive():
     """Test that sterion command creates agent via get_agent."""
     with (
         patch("sterion_agent.run.sterion.configure_if_first_time"),
@@ -94,8 +94,8 @@ def test_mini_command_calls_run_interactive():
         mock_agent.run.assert_called_once_with("Test task")
 
 
-def test_mini_calls_prompt_when_no_task_provided():
-    """Test that mini calls prompt when no task is provided."""
+def test_sterion_calls_prompt_when_no_task_provided():
+    """Test that Sterion calls prompt when no task is provided."""
     with (
         patch("sterion_agent.run.sterion.configure_if_first_time"),
         patch("sterion_agent.run.sterion._multiline_prompt") as mock_prompt,
@@ -138,8 +138,8 @@ def test_mini_calls_prompt_when_no_task_provided():
         mock_agent.run.assert_called_once_with("User provided task")
 
 
-def test_mini_with_explicit_model():
-    """Test that mini works with explicitly provided model."""
+def test_sterion_with_explicit_model():
+    """Test that Sterion works with explicitly provided model."""
     with (
         patch("sterion_agent.run.sterion.configure_if_first_time"),
         patch("sterion_agent.run.sterion.get_agent") as mock_get_agent,
@@ -298,7 +298,7 @@ def test_cost_limit_zero_is_preserved():
         assert mock_get_agent.call_args.args[2]["cost_limit"] == 0
 
 
-def test_mini_help():
+def test_sterion_help():
     """Test that sterion --help works correctly."""
     result = subprocess.run(
         [sys.executable, "-m", "sterion_agent", "--help"],
@@ -319,7 +319,7 @@ def test_mini_help():
     assert "--output" in clean_output
 
 
-def test_mini_help_with_typer_runner():
+def test_sterion_help_with_typer_runner():
     """Test help functionality using typer's test runner."""
     from typer.testing import CliRunner
 
@@ -351,7 +351,7 @@ def test_python_m_sterion_agent_help():
     assert "Sterion" in result.stdout
 
 
-def test_mini_script_help():
+def test_sterion_script_help():
     """Test that the sterion script entry point help works."""
     result = subprocess.run(
         ["sterion", "--help"],

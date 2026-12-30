@@ -3,7 +3,7 @@
 !!! abstract "Overview"
 
     * `sterion-extra config` is a utility to manage the global configuration file.
-    * Quickly start the it with `sterion-extra config` or `sterion-extra config`.
+    * Start it with `sterion-extra config`.
 
 ## Commands
 

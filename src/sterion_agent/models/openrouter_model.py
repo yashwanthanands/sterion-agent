@@ -177,7 +177,7 @@ class OpenRouterModel:
                 f"No valid cost information available from OpenRouter API for model {self.config.model_name}: "
                 f"Usage {usage}, cost {cost}. Cost must be > 0.0. Set cost_tracking: 'ignore_errors' in your config file or "
                 "export STERION_COST_TRACKING='ignore_errors' to ignore cost tracking errors "
-                "(for example for free/local models), more information at https://klieret.short.gy/mini-local-models "
+                "(for example for free/local models), more information at https://github.com/yashwanthanands/sterion-agent/blob/main/docs/models/local_models.md "
                 "for more details. Still stuck? Please open a github issue at https://github.com/yashwanthanands/sterion-agent/issues/new!"
             )
         return {"cost": cost}

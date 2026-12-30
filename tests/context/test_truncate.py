@@ -54,7 +54,7 @@ def test_invalid_context_config():
 
 @pytest.mark.parametrize("context_class", ["truncate", "compact"])
 def test_unknown_context_window(agent_config, context_class):
-    model = LitellmModel(model_name="mswea-unknown-model")
+    model = LitellmModel(model_name="sterion-unknown-model")
     agent = DefaultAgent(model, LocalEnvironment(), **agent_config, context={"context_class": context_class})
     with pytest.raises(ValueError, match="model.context_window"):
         agent.run("task")

@@ -1,6 +1,6 @@
 # Local
 
-!!! note "Mini run script"
+!!! note "Sterion run script"
 
     - [Read on GitHub](https://github.com/yashwanthanands/sterion-agent/blob/main/src/sterion_agent/run/sterion.py)
 

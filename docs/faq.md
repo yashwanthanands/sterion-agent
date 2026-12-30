@@ -23,14 +23,14 @@
 
     What you get with both
 
-    - Excellent performance on SWE-Bench
+    - SWE-bench evaluation support
     - A trajectory browser
 
 ??? question "How is `sterion` simpler than `swe-agent`?"
 
     `sterion` is simpler than `swe-agent` because it:
 
-    - Does not have any tools other than bash — it doesn't even use the tool-calling interface of the LMs.
+    - Uses shell commands as its only execution tool, with either tool calls or text-based action parsing.
       This means you don't have to install anything in any environment you're running in. `bash` is all you need.
     - Has a completely linear history — every step of the agent just appends to the messages and that's it.
     - Executes actions with `subprocess.run` — every action is completely independent (as opposed to keeping a stateful shell session running).
@@ -39,10 +39,10 @@
 ??? question "What are the limitations of Sterion?"
 
     Sterion can be extended trivially in various ways, the following assumes the default setup.
-    As reflected in the high SWE-bench scores, none of the following limitations are a problem in practice.
+    Upstream benchmark results are not independently verified Sterion results.
 
     - No tools other than bash
-    - Actions are parsed from triple-backtick blocks (rather than assuming a function calling/tool calling format)
+    - Text-based presets parse actions from triple-backtick blocks; the default preset uses tool calls
     - By default, actions are executed as `subprocess.run`, i.e., every action is independent of the previous ones.
       (meaning that the agent cannot change directories or export environment variables; however environment variables
       can be set per-action). This [avoids so many issues](#why-no-shell-session), trust me.
@@ -52,7 +52,7 @@
 ??? question "Where is global configuration stored?"
 
     The global configuration is stored in the `.env` file in the config directory.
-    The location is printed when you run `mini --help`.
+    The location is printed when you run `sterion --help`.
 
     The `.env` file is a simple key-value file that is read by the `dotenv` library.
 
@@ -83,7 +83,7 @@
     ```
 
     Alternatively, you can directly edit the `.env` file in the config directory
-    (the location is printed when you run `mini --help`).
+    (the location is printed when you run `sterion --help`).
 
 !!! question "How can I set the default model?"
 
@@ -95,7 +95,7 @@
     ```
 
     Alternatively, you can directly edit the `.env` file in the config directory
-    (the location is printed when you run `mini --help`).
+    (the location is printed when you run `sterion --help`).
 
 ## Minutia
 

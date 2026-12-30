@@ -229,7 +229,7 @@ class PortkeyModel:
                     "You can ignore this issue from your config file with cost_tracking: 'ignore_errors' or "
                     "globally with export STERION_COST_TRACKING='ignore_errors' to ignore this error. "
                     "Alternatively check the 'Cost tracking' section in the documentation at "
-                    "https://klieret.short.gy/mini-local-models. "
+                    "https://github.com/yashwanthanands/sterion-agent/blob/main/docs/models/local_models.md. "
                     "Still stuck? Please open a github issue at https://github.com/yashwanthanands/sterion-agent/issues/new!"
                 )
                 logger.critical(msg)

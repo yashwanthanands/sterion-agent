@@ -9,13 +9,13 @@ from sterion_agent.models.portkey_model import PortkeyModel
 from sterion_agent.models.portkey_response_model import PortkeyResponseAPIModel
 from sterion_agent.models.requesty_model import RequestyModel
 
-PORTKEY_KWARGS = {"model_name": "@provider/model", "litellm_model_name_override": "mswea-test-model"}
+PORTKEY_KWARGS = {"model_name": "@provider/model", "litellm_model_name_override": "sterion-test-model"}
 
 
 @pytest.mark.parametrize(
     ("model_class", "kwargs"),
     [
-        (LitellmModel, {"model_name": "mswea-test-model"}),
+        (LitellmModel, {"model_name": "sterion-test-model"}),
         (PortkeyModel, PORTKEY_KWARGS),
         (PortkeyResponseAPIModel, PORTKEY_KWARGS),
     ],
@@ -26,14 +26,14 @@ def test_registry_context_window(tmp_path, monkeypatch, model_class, kwargs):
     registry.write_text(
         json.dumps(
             {
-                "mswea-test-model": {"max_input_tokens": 1234, "litellm_provider": "openai", "mode": "chat"},
-                "mswea-no-window-model": {"input_cost_per_token": 0, "litellm_provider": "openai", "mode": "chat"},
+                "sterion-test-model": {"max_input_tokens": 1234, "litellm_provider": "openai", "mode": "chat"},
+                "sterion-no-window-model": {"input_cost_per_token": 0, "litellm_provider": "openai", "mode": "chat"},
             }
         )
     )
     assert model_class(**kwargs, litellm_model_registry=registry).context_window == 1234
     assert model_class(**kwargs, context_window=99).context_window == 99
-    for model_name in ["mswea-unknown-model", "mswea-no-window-model"]:
+    for model_name in ["sterion-unknown-model", "sterion-no-window-model"]:
         with pytest.raises(ValueError, match="model.context_window"):
             model_class(model_name=model_name).context_window
 
@@ -61,7 +61,7 @@ def test_api_context_window(model_class, model_name, context_window, monkeypatch
     assert model_class(model_name=model_name).context_window == context_window
     assert model_class(model_name=model_name, context_window=99).context_window == 99
     with pytest.raises(ValueError, match="model.context_window"):
-        model_class(model_name="mswea/unknown-model").context_window
+        model_class(model_name="sterion/unknown-model").context_window
     assert get.call_count == 2
 
 

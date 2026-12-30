@@ -1,6 +1,6 @@
-# Mini Extra
+# Sterion Extra
 
-!!! note "Mini Extra CLI"
+!!! note "Sterion Extra CLI"
 
     - [Read on GitHub](https://github.com/yashwanthanands/sterion-agent/blob/main/src/sterion_agent/run/utilities/sterion_extra.py)
 

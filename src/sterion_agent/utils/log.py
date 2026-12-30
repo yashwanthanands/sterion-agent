@@ -3,6 +3,8 @@ from pathlib import Path
 
 from rich.logging import RichHandler
 
+from sterion_agent.utils.security import CredentialFilter
+
 
 def _setup_root_logger() -> None:
     logger = logging.getLogger("sterion")
@@ -15,6 +17,7 @@ def _setup_root_logger() -> None:
     )
     _formatter = logging.Formatter("%(name)s: %(levelname)s: %(message)s")
     _handler.setFormatter(_formatter)
+    _handler.addFilter(CredentialFilter())
     logger.addHandler(_handler)
 
 
@@ -24,6 +27,7 @@ def add_file_handler(path: Path | str, level: int = logging.DEBUG, *, print_path
     handler.setLevel(level)
     formatter = logging.Formatter("%(asctime)s - %(name)s - %(levelname)s - %(message)s")
     handler.setFormatter(formatter)
+    handler.addFilter(CredentialFilter())
     logger.addHandler(handler)
     if print_path:
         print(f"Logging to '{path}'")

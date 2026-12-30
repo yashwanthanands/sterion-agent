@@ -1,6 +1,6 @@
 # Sterion
 
-**Enterprise AI Coding Agent** · Version 0.1.0
+**Enterprise AI Coding Agent** · Version 0.2.0
 
 Sterion is a lightweight, modular coding-agent proof of concept for the proposed Sopra Steria engineering initiative. It is based on [mini-SWE-agent](https://github.com/SWE-agent/mini-swe-agent), not an independently trained AI model.
 
@@ -22,7 +22,7 @@ The package is installed from source during this POC; public registry publicatio
 
 ## Configuration
 
-The default configuration directory is `~/.sterion`. Set `STERION_GLOBAL_CONFIG_DIR` to override it. The setup utility writes model configuration to `.env` inside that directory. Configure only approved models and credentials; do not commit API keys.
+The default configuration directory is `~/.sterion`. Set `STERION_GLOBAL_CONFIG_DIR` to override it. The setup utility writes model configuration to `.env` inside that directory. Configure only approved models and credentials; do not commit API keys. Use masked credential prompts instead of placing secrets on the command line. See [credential handling and limitations](docs/advanced/global_configuration.md#credential-handling-phase-21).
 
 ```bash
 sterion-extra config set STERION_MODEL_NAME "azure/your-deployment-name"

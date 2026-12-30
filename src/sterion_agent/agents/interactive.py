@@ -17,6 +17,7 @@ from sterion_agent.agents.default import AgentConfig, DefaultAgent
 from sterion_agent.agents.utils.prompt_user import _multiline_prompt, prompt_session
 from sterion_agent.exceptions import LimitsExceeded, Submitted, TimeExceeded, UserInterruption
 from sterion_agent.models.utils.content_string import get_content_string
+from sterion_agent.utils.security import redact
 
 console = Console(highlight=False)
 
@@ -42,7 +43,7 @@ class InteractiveAgent(DefaultAgent):
 
     def add_messages(self, *messages: dict) -> list[dict]:
         # Extend supermethod to print messages
-        for msg in messages:
+        for msg in redact(messages):
             role, content = msg.get("role") or msg.get("type", "unknown"), get_content_string(msg)
             if role == "assistant":
                 console.print(

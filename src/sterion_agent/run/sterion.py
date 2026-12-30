@@ -22,6 +22,7 @@ from sterion_agent.run.utilities.config import (
     print_startup_banner,
     warn_legacy_config,
 )
+from sterion_agent.utils.security import redact, register_secrets
 from sterion_agent.utils.serialize import UNSET, recursive_merge
 
 DEFAULT_CONFIG_FILE = Path(os.getenv("STERION_CONFIG_PATH", builtin_config_dir / "sterion.yaml"))
@@ -73,8 +74,10 @@ def main(
     configure_if_first_time()
 
     # Build the config from the command line arguments
-    console.print(f"Building agent config from specs: [bold green]{config_spec}[/bold green]")
     configs = [get_config_from_spec(spec) for spec in config_spec]
+    for item in configs:
+        register_secrets(item)
+    console.print(f"Building agent config from {len(config_spec)} specification(s).")
     configs.append({
         "run": {
             "task": task or UNSET,
@@ -96,7 +99,7 @@ def main(
     })
     config = recursive_merge(*configs)
 
-    console.print(f"Model: {config.get('model', {}).get('model_name') or os.getenv('STERION_MODEL_NAME', 'not configured')}", markup=False)
+    console.print(redact(f"Model: {config.get('model', {}).get('model_name') or os.getenv('STERION_MODEL_NAME', 'not configured')}"), markup=False)
     console.print(f"Workspace: {Path.cwd()}", markup=False)
     console.print(f"Execution mode: {config.get('agent', {}).get('mode', 'confirm')}", markup=False)
 
@@ -118,7 +121,11 @@ def cli():
     print_startup_banner()
     print_model_limits()
     warn_legacy_config()
-    app()
+    try:
+        app()
+    except Exception as exc:
+        Console(stderr=True).print(redact(f"{type(exc).__name__}: {exc}"), markup=False)
+        raise SystemExit(1) from None
 
 
 if __name__ == "__main__":

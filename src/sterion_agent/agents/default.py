@@ -14,6 +14,7 @@ from pydantic import BaseModel
 from sterion_agent import Environment, Model, __version__
 from sterion_agent.context import get_context_manager
 from sterion_agent.exceptions import FormatError, InterruptAgentFlow, LimitsExceeded, TimeExceeded
+from sterion_agent.utils.security import redact, register_secrets
 from sterion_agent.utils.serialize import recursive_merge
 
 
@@ -45,6 +46,9 @@ class DefaultAgent:
         self.messages: list[dict] = []
         self.model = model
         self.env = env
+        for component in (model, env):
+            if isinstance(getattr(component, "config", None), BaseModel):
+                register_secrets(component.config.model_dump())
         self.extra_template_vars = {}
         self.logger = logging.getLogger("sterion.agent")
         self.cost = 0.0
@@ -54,23 +58,26 @@ class DefaultAgent:
         self.context = get_context_manager(self.config.context)
 
     def get_template_vars(self, **kwargs) -> dict:
-        return recursive_merge(
-            self.config.model_dump(),
-            self.env.get_template_vars(),
-            self.model.get_template_vars(),
-            {
-                "n_model_calls": self.n_calls,
-                "model_cost": self.cost,
-                "elapsed_seconds": int(time.time() - self._start_time),
-            },
-            self.extra_template_vars,
-            kwargs,
+        return redact(
+            recursive_merge(
+                self.config.model_dump(),
+                self.env.get_template_vars(),
+                self.model.get_template_vars(),
+                {
+                    "n_model_calls": self.n_calls,
+                    "model_cost": self.cost,
+                    "elapsed_seconds": int(time.time() - self._start_time),
+                },
+                self.extra_template_vars,
+                kwargs,
+            )
         )
 
     def _render_template(self, template: str, **kwargs) -> str:
         return Template(template, undefined=StrictUndefined).render(**self.get_template_vars(**kwargs))
 
     def add_messages(self, *messages: dict) -> list[dict]:
+        messages = redact(messages)
         self.logger.debug(messages)  # set log level to debug to see
         self.messages.extend(messages)
         return list(messages)
@@ -181,8 +188,10 @@ class DefaultAgent:
             "messages": self.messages,
             "trajectory_format": "sterion-agent-1.1",
         }
-        return recursive_merge(
-            agent_data, self.model.serialize(), self.env.serialize(), self.context.serialize(), *extra_dicts
+        return redact(
+            recursive_merge(
+                agent_data, self.model.serialize(), self.env.serialize(), self.context.serialize(), *extra_dicts
+            )
         )
 
     def save(self, path: Path | None, *extra_dicts) -> dict:

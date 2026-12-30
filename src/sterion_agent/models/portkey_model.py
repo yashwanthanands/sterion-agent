@@ -19,6 +19,7 @@ from sterion_agent.models.utils.anthropic_utils import _reorder_anthropic_thinki
 from sterion_agent.models.utils.cache_control import set_cache_control
 from sterion_agent.models.utils.openai_multimodal import expand_multimodal_content
 from sterion_agent.models.utils.retry import retry
+from sterion_agent.utils.security import register_secrets
 
 logger = logging.getLogger("sterion.portkey_model")
 
@@ -68,6 +69,7 @@ class PortkeyModel:
     abort_exceptions: list[type[Exception]] = [KeyboardInterrupt, TypeError, ValueError]
 
     def __init__(self, *, config_class: type = PortkeyModelConfig, **kwargs):
+        register_secrets(kwargs)
         self.config = config_class(**kwargs)
         if self.config.litellm_model_registry and Path(self.config.litellm_model_registry).is_file():
             litellm.utils.register_model(json.loads(Path(self.config.litellm_model_registry).read_text()))

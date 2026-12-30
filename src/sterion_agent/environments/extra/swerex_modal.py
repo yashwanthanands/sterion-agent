@@ -6,6 +6,7 @@ from swerex.deployment.modal import ModalDeployment
 from swerex.runtime.abstract import Command as RexCommand
 
 from sterion_agent.exceptions import Submitted
+from sterion_agent.utils.security import redact, safe_command_env
 from sterion_agent.utils.serialize import recursive_merge
 
 
@@ -73,7 +74,7 @@ class SwerexModalEnvironment:
                         cwd=cwd or self.config.cwd,
                         timeout=timeout or self.config.timeout,
                         merge_output_streams=True,
-                        env=self.config.env if self.config.env else None,
+                        env=safe_command_env(self.config.env) or None,
                     )
                 )
             )
@@ -85,6 +86,7 @@ class SwerexModalEnvironment:
                 "exception_info": f"An error occurred while executing the command: {e}",
                 "extra": {"exception_type": type(e).__name__, "exception": str(e)},
             }
+        output = redact(output)
         self._check_finished(output)
         return output
 

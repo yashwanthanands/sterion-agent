@@ -4,6 +4,7 @@ import copy
 import importlib
 
 from sterion_agent import Environment
+from sterion_agent.utils.security import register_secrets
 
 _ENVIRONMENT_MAPPING = {
     "docker": "sterion_agent.environments.docker.DockerEnvironment",
@@ -28,6 +29,7 @@ def get_environment_class(spec: str) -> type[Environment]:
 
 
 def get_environment(config: dict, *, default_type: str = "") -> Environment:
+    register_secrets(config)
     config = copy.deepcopy(config)
     environment_class = config.pop("environment_class", default_type)
     return get_environment_class(environment_class)(**config)

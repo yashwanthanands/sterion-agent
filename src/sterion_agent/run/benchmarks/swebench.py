@@ -232,7 +232,7 @@ def main(
         instances = [instance for instance in instances if instance["instance_id"] not in existing_instances]
     logger.info(f"Running on {len(instances)} instances...")
 
-    logger.info(f"Building agent config from specs: {config_spec}")
+    logger.info(f"Building agent config from {len(config_spec)} specification(s).")
     configs = [get_config_from_spec(spec) for spec in config_spec]
     if dataset_path == DATASET_MAPPING["smith"]:
         configs.insert(0, {"run": {"env_startup_command": "git checkout {{instance_id}} --"}})

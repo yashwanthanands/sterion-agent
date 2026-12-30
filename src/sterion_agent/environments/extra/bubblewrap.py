@@ -23,6 +23,7 @@ from typing import Any
 from pydantic import BaseModel
 
 from sterion_agent.exceptions import Submitted
+from sterion_agent.utils.security import redact, safe_command_env
 from sterion_agent.utils.serialize import recursive_merge
 
 
@@ -86,7 +87,7 @@ class BubblewrapEnvironment:
         cmd = [self.config.executable] + self.config.wrapper_args + ["--bind", cwd, cwd, "--chdir", cwd]
 
         # Add environment variables
-        for key, value in self.config.env.items():
+        for key, value in safe_command_env(self.config.env).items():
             cmd.extend(["--setenv", key, value])
 
         cmd.extend(["bash", "-c", command])
@@ -96,6 +97,7 @@ class BubblewrapEnvironment:
                 cmd,
                 text=True,
                 timeout=timeout or self.config.timeout,
+                env=safe_command_env(os.environ),
                 encoding="utf-8",
                 errors="replace",
                 stdout=subprocess.PIPE,
@@ -113,6 +115,7 @@ class BubblewrapEnvironment:
                 "exception_info": f"An error occurred while executing the command: {e}",
                 "extra": {"exception_type": type(e).__name__, "exception": str(e)},
             }
+        output = redact(output)
         self._check_finished(output)
         return output
 

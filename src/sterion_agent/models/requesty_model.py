@@ -19,6 +19,7 @@ from sterion_agent.models.utils.anthropic_utils import _reorder_anthropic_thinki
 from sterion_agent.models.utils.cache_control import set_cache_control
 from sterion_agent.models.utils.openai_multimodal import expand_multimodal_content
 from sterion_agent.models.utils.retry import retry
+from sterion_agent.utils.security import register_secrets
 
 logger = logging.getLogger("sterion.requesty_model")
 
@@ -63,6 +64,7 @@ class RequestyModel:
     abort_exceptions: list[type[Exception]] = [RequestyAuthenticationError, KeyboardInterrupt]
 
     def __init__(self, **kwargs):
+        register_secrets(kwargs)
         self.config = RequestyModelConfig(**kwargs)
         self._api_url = "https://router.requesty.ai/v1/chat/completions"
         self._api_key = os.getenv("REQUESTY_API_KEY", "")

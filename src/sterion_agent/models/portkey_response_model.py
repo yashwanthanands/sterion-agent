@@ -18,6 +18,7 @@ from sterion_agent.models.utils.actions_toolcall_response import (
     parse_toolcall_actions_response,
 )
 from sterion_agent.models.utils.retry import retry
+from sterion_agent.utils.security import register_secrets
 
 logger = logging.getLogger("sterion.portkey_response_model")
 
@@ -55,6 +56,7 @@ class PortkeyResponseAPIModel:
     abort_exceptions: list[type[Exception]] = [KeyboardInterrupt, TypeError, ValueError]
 
     def __init__(self, **kwargs):
+        register_secrets(kwargs)
         self.config = PortkeyResponseAPIModelConfig(**kwargs)
         if self.config.litellm_model_registry and Path(self.config.litellm_model_registry).is_file():
             litellm.utils.register_model(json.loads(Path(self.config.litellm_model_registry).read_text()))

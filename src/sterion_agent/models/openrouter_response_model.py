@@ -21,6 +21,7 @@ from sterion_agent.models.utils.actions_toolcall_response import (
     parse_toolcall_actions_response,
 )
 from sterion_agent.models.utils.retry import retry
+from sterion_agent.utils.security import register_secrets
 
 logger = logging.getLogger("sterion.openrouter_response_model")
 
@@ -39,6 +40,7 @@ class OpenRouterResponseModel(OpenRouterModel):
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
+        register_secrets(kwargs)
         self.config = OpenRouterResponseModelConfig(**kwargs)
         self._api_url = "https://openrouter.ai/api/v1/responses"
 

@@ -9,6 +9,7 @@ from typing import Any
 from pydantic import BaseModel
 
 from sterion_agent.exceptions import Submitted
+from sterion_agent.utils.security import redact, safe_command_env
 from sterion_agent.utils.serialize import recursive_merge
 
 
@@ -87,7 +88,7 @@ class DockerEnvironment:
             "sleep",
             self.config.container_timeout,
         ]
-        self.logger.debug(f"Starting container with command: {shlex.join(cmd)}")
+        self.logger.debug(redact(f"Starting container with command: {shlex.join(cmd)}"))
         result = subprocess.run(
             cmd,
             capture_output=True,
@@ -95,7 +96,7 @@ class DockerEnvironment:
             timeout=self.config.pull_timeout,  # docker pull might take a while
             check=True,
         )
-        self.logger.info(f"Started container {container_name} with ID {result.stdout.strip()}")
+        self.logger.info(redact(f"Started container {container_name} with ID {result.stdout.strip()}"))
         self.container_id = result.stdout.strip()
 
     def execute(self, action: dict, cwd: str = "", *, timeout: int | None = None) -> dict[str, Any]:
@@ -105,10 +106,8 @@ class DockerEnvironment:
         assert self.container_id, "Container not started"
 
         cmd = [self.config.executable, "exec", "-w", cwd]
-        for key in self.config.forward_env:
-            if (value := os.getenv(key)) is not None:
-                cmd.extend(["-e", f"{key}={value}"])
-        for key, value in self.config.env.items():
+        forwarded = {key: value for key in self.config.forward_env if (value := os.getenv(key)) is not None}
+        for key, value in safe_command_env(forwarded | self.config.env).items():
             cmd.extend(["-e", f"{key}={value}"])
         cmd.extend([self.container_id, *self.config.interpreter, command])
 
@@ -117,6 +116,7 @@ class DockerEnvironment:
                 cmd,
                 text=True,
                 timeout=timeout or self.config.timeout,
+                env=safe_command_env(os.environ),
                 encoding="utf-8",
                 errors="replace",
                 stdout=subprocess.PIPE,
@@ -134,6 +134,7 @@ class DockerEnvironment:
                 "exception_info": f"An error occurred while executing the command: {e}",
                 "extra": {"exception_type": type(e).__name__, "exception": str(e)},
             }
+        output = redact(output)
         self._check_finished(output)
         return output
 

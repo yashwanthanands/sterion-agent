@@ -11,6 +11,7 @@ from sterion_agent.models.openrouter_model import (
     OpenRouterRateLimitError,
 )
 from sterion_agent.models.utils.actions_text import format_observation_messages, parse_regex_actions
+from sterion_agent.utils.security import register_secrets
 
 logger = logging.getLogger("sterion.openrouter_textbased_model")
 
@@ -29,6 +30,7 @@ class OpenRouterTextbasedModel(OpenRouterModel):
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
+        register_secrets(kwargs)
         self.config = OpenRouterTextbasedModelConfig(**kwargs)
 
     def _query(self, messages: list[dict[str, str]], **kwargs):

@@ -30,7 +30,7 @@ or to update specific settings:
 sterion-extra config set KEY VALUE
 # e.g.,
 sterion-extra config set STERION_MODEL_NAME "anthropic/claude-sonnet-4-5-20250929"
-sterion-extra config set ANTHROPIC_API_KEY "sk-..."
+sterion-extra config set ANTHROPIC_API_KEY  # enter the key at the masked prompt
 ```
 
 or to unset a key:
@@ -54,6 +54,14 @@ export KEY="value"
 # windows:
 setx KEY "value"
 ```
+
+## Credential handling (Phase 2.1)
+
+Credential prompts are masked. Prefer `sterion-extra config set AZURE_OPENAI_API_KEY` (without a value argument) or an approved secret injection mechanism; never put real keys in CLI arguments, shell history, source control, prompts, or configuration shared with others.
+
+Sterion filters recognised credential names (API keys, passwords, tokens, authorization headers, and related secrets) and known credential values from its command environment, logs and trajectories. Provider credentials remain available to model adapters in the parent process. Explicit credential variables in `environment.env` and `environment.forward_env` are also filtered. Commands that rely on such variables will need an approved alternative.
+
+These safeguards are best-effort, not a security boundary: `.env` files still contain plaintext settings, credentials may exist in files or process memory, and local commands run with your privileges. Encoded or unknown secrets, third-party provider/SDK logs, custom execution adapters, deployment-defined secrets and existing output files are not guaranteed to be protected. Never run against sensitive customer data until approved isolation, credential storage and provider policies are in place. Review and sanitise artifacts before sharing.
 
 ## Models, keys, costs
 

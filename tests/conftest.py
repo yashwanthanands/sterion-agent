@@ -7,6 +7,12 @@ from pathlib import Path
 import pytest
 
 from sterion_agent.models import GLOBAL_MODEL_STATS
+from sterion_agent.utils import security
+
+
+@pytest.fixture(autouse=True)
+def isolate_credential_redaction_registry(monkeypatch):
+    monkeypatch.setattr(security, "_registered", set())
 
 
 def pytest_addoption(parser):

@@ -19,6 +19,7 @@ from sterion_agent.models.utils.anthropic_utils import _reorder_anthropic_thinki
 from sterion_agent.models.utils.cache_control import set_cache_control
 from sterion_agent.models.utils.openai_multimodal import expand_multimodal_content
 from sterion_agent.models.utils.retry import retry
+from sterion_agent.utils.security import register_secrets
 
 logger = logging.getLogger("sterion.openrouter_model")
 
@@ -61,6 +62,7 @@ class OpenRouterModel:
     """Extra API arguments for `query_text`. Tools stay declared (needed for tool call history), but cannot be called."""
 
     def __init__(self, **kwargs):
+        register_secrets(kwargs)
         self.config = OpenRouterModelConfig(**kwargs)
         self._api_url = "https://openrouter.ai/api/v1/chat/completions"
         self._api_key = os.getenv("OPENROUTER_API_KEY", "")

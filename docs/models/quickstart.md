@@ -12,7 +12,7 @@
 There are several ways to set your API keys:
 
 * **Recommended**: Run our setup script: `sterion-extra config setup`. This should also run automatically the first time you run `sterion`.
-* Use `sterion-extra config set ANTHROPIC_API_KEY <your-api-key>` to put the key in the `sterion` [config file](../advanced/global_configuration.md).
+* Use `sterion-extra config set ANTHROPIC_API_KEY` and enter the key at the masked prompt to put the key in the `sterion` [config file](../advanced/global_configuration.md).
 * Export your key as an environment variable: `export ANTHROPIC_API_KEY=<your-api-key>` (this is not persistent if you restart your shell, unless you add it to your shell config, like `~/.bashrc` or `~/.zshrc`).
 * If you run several agents in parallel, see our note about rotating anthropic keys [here](../advanced/global_configuration.md).
 

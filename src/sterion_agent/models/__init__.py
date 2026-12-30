@@ -8,6 +8,7 @@ import os
 import threading
 
 from sterion_agent import Model
+from sterion_agent.utils.security import register_secrets
 
 
 class GlobalModelStats:
@@ -45,6 +46,7 @@ def get_model(input_model_name: str | None = None, config: dict | None = None) -
     resolved_model_name = get_model_name(input_model_name, config)
     if config is None:
         config = {}
+    register_secrets(config)
     config = copy.deepcopy(config)
     config["model_name"] = resolved_model_name
 

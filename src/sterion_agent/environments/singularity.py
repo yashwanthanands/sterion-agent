@@ -12,6 +12,7 @@ from typing import Any
 from pydantic import BaseModel
 
 from sterion_agent.exceptions import Submitted
+from sterion_agent.utils.security import redact, safe_command_env
 from sterion_agent.utils.serialize import recursive_merge
 
 
@@ -58,7 +59,9 @@ class SingularityEnvironment:
             except subprocess.CalledProcessError as e:
                 shutil.rmtree(sandbox_dir, ignore_errors=True)
                 self.logger.error(
-                    f"Error building image {self.config.image}, stdout: {e.stdout}, stderr: {e.stderr} (attempt {attempt + 1}/{max_retries})"
+                    redact(
+                        f"Error building image {self.config.image}, stdout: {e.stdout}, stderr: {e.stderr} (attempt {attempt + 1}/{max_retries})"
+                    )
                 )
                 if attempt == max_retries - 1:
                     raise
@@ -86,10 +89,8 @@ class SingularityEnvironment:
         if work_dir and work_dir != "/":
             cmd.extend(["--pwd", work_dir])
 
-        for key in self.config.forward_env:
-            if (value := os.getenv(key)) is not None:
-                cmd.extend(["--env", f"{key}={value}"])
-        for key, value in self.config.env.items():
+        forwarded = {key: value for key in self.config.forward_env if (value := os.getenv(key)) is not None}
+        for key, value in safe_command_env(forwarded | self.config.env).items():
             cmd.extend(["--env", f"{key}={value}"])
 
         cmd.extend(["--writable", str(self.sandbox_dir), "bash", "-c", command])
@@ -98,6 +99,7 @@ class SingularityEnvironment:
                 cmd,
                 text=True,
                 timeout=timeout or self.config.timeout,
+                env=safe_command_env(os.environ),
                 encoding="utf-8",
                 errors="replace",
                 stdout=subprocess.PIPE,
@@ -115,6 +117,7 @@ class SingularityEnvironment:
                 "exception_info": f"An error occurred while executing the command: {e}",
                 "extra": {"exception_type": type(e).__name__, "exception": str(e)},
             }
+        output = redact(output)
         self._check_finished(output)
         return output
 

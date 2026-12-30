@@ -13,6 +13,7 @@ from pydantic import BaseModel
 
 from sterion_agent import Environment
 from sterion_agent.exceptions import Submitted
+from sterion_agent.utils.security import redact, safe_command_env
 from sterion_agent.utils.serialize import recursive_merge
 
 logger = logging.getLogger(__name__)
@@ -96,7 +97,7 @@ class ContreeEnvironment(Environment):
                 cwd=cwd or self.config.cwd,
                 timeout=timeout or self.config.timeout,
                 disposable=False,
-                env=env or None,
+                env=safe_command_env(env) or None,
             ).wait()
             output = {
                 "output": self.session.stdout + self.session.stderr,
@@ -118,6 +119,7 @@ class ContreeEnvironment(Environment):
                 "exception_info": f"An error occurred while executing the command: {e}",
                 "extra": {"exception_type": type(e).__name__, "exception": str(e), **extras},
             }
+        output = redact(output)
         self._check_finished(output)
         return output
 

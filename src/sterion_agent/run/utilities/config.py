@@ -18,6 +18,7 @@ from rich.rule import Rule
 from typer import Argument, Typer
 
 from sterion_agent import __version__, global_config_file
+from sterion_agent.utils.security import is_sensitive_name, register_secrets
 
 
 def _reload_config():
@@ -126,8 +127,9 @@ def setup():
     key_name = prompt("Enter your API key name (e.g., ANTHROPIC_API_KEY): ").strip()
     key_value = None
     if key_name:
-        key_value = prompt("Enter your API key value (e.g., sk-1234567890): ", default=os.getenv(key_name, "")).strip()
+        key_value = prompt("Enter your API key value (leave blank to keep existing settings): ", is_password=True).strip()
         if key_value:
+            register_secrets({"api_key": key_value})
             set_key(global_config_file, key_name, key_value)
     if not key_value:
         console.print(
@@ -149,7 +151,8 @@ def set(
     if key is None:
         key = prompt("Enter the key to set: ")
     if value is None:
-        value = prompt(f"Enter the value for {key}: ")
+        value = prompt(f"Enter the value for {key}: ", **({"is_password": True} if is_sensitive_name(key) else {}))
+    register_secrets({key: value})
     set_key(global_config_file, key, value)
     _reload_config()
 

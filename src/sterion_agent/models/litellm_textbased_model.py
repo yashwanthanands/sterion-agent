@@ -3,6 +3,7 @@ import litellm
 from sterion_agent.models.litellm_model import LitellmModel, LitellmModelConfig
 from sterion_agent.models.policy import enforce_request
 from sterion_agent.models.utils.actions_text import format_observation_messages, parse_regex_actions
+from sterion_agent.utils.audit import audited_model_call
 
 
 class LitellmTextbasedModelConfig(LitellmModelConfig):
@@ -22,7 +23,8 @@ class LitellmTextbasedModel(LitellmModel):
 
     def _query(self, messages: list[dict[str, str]], **kwargs):
         try:
-            return litellm.completion(
+            return audited_model_call(
+                litellm.completion,
                 model=self.config.model_name,
                 messages=messages,
                 **enforce_request(self.config.model_name, self.config.model_kwargs | kwargs),

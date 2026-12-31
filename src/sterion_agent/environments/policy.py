@@ -10,6 +10,7 @@ from pathlib import Path
 
 from sterion_agent import global_config_dir
 from sterion_agent.models.policy import enterprise_mode_enabled
+from sterion_agent.utils.audit import audit_denials
 from sterion_agent.utils.security import redact
 
 ENTERPRISE_CLASS = "sterion_agent.environments.enterprise.EnterpriseEnvironment"
@@ -64,6 +65,7 @@ class CommandPolicyError(ValueError):
     """An enterprise execution requirement was not satisfied."""
 
 
+@audit_denials(CommandPolicyError, "environment")
 def deny_unmanaged_environment() -> None:
     if enterprise_mode_enabled():
         raise CommandPolicyError("Enterprise mode requires the isolated enterprise environment.")

@@ -21,6 +21,7 @@ from sterion_agent.models.utils.anthropic_utils import _reorder_anthropic_thinki
 from sterion_agent.models.utils.cache_control import set_cache_control
 from sterion_agent.models.utils.openai_multimodal import expand_multimodal_content
 from sterion_agent.models.utils.retry import retry
+from sterion_agent.utils.audit import audited_model_call
 from sterion_agent.utils.security import register_secrets
 
 logger = logging.getLogger("sterion.litellm_model")
@@ -80,7 +81,8 @@ class LitellmModel:
 
     def _query(self, messages: list[dict[str, str]], **kwargs):
         try:
-            return litellm.completion(
+            return audited_model_call(
+                litellm.completion,
                 model=self.config.model_name,
                 messages=messages,
                 tools=[BASH_TOOL],

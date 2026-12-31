@@ -6,6 +6,7 @@ import os
 from tenacity import Retrying, before_sleep_log, retry_if_not_exception_type, stop_after_attempt, wait_exponential
 
 from sterion_agent.models.policy import ModelPolicyError
+from sterion_agent.utils.audit import AuditError
 
 
 def retry(*, logger: logging.Logger, abort_exceptions: list[type[Exception]]) -> Retrying:
@@ -23,5 +24,5 @@ def retry(*, logger: logging.Logger, abort_exceptions: list[type[Exception]]) ->
         stop=stop_after_attempt(int(os.getenv("STERION_MODEL_RETRY_STOP_AFTER_ATTEMPT", "10"))),
         wait=wait_exponential(multiplier=1, min=4, max=60),
         before_sleep=before_sleep_log(logger, logging.WARNING),
-        retry=retry_if_not_exception_type((*abort_exceptions, ModelPolicyError)),
+        retry=retry_if_not_exception_type((*abort_exceptions, ModelPolicyError, AuditError)),
     )

@@ -16,6 +16,7 @@ from sterion_agent.context import get_context_manager
 from sterion_agent.environments.policy import enforce_environment_instance
 from sterion_agent.exceptions import FormatError, InterruptAgentFlow, LimitsExceeded, TimeExceeded
 from sterion_agent.models.policy import enforce_model_instance, enterprise_mode_enabled
+from sterion_agent.utils.audit import audit_session
 from sterion_agent.utils.security import redact, register_secrets
 from sterion_agent.utils.serialize import recursive_merge
 
@@ -100,6 +101,7 @@ class DefaultAgent:
             )
         )
 
+    @audit_session
     def run(self, task: str = "", **kwargs) -> dict:
         """Run step() until agent is finished. Returns dictionary with exit_status, submission keys."""
         enforce_model_instance(self.model)

@@ -168,6 +168,14 @@ The policy is JSON, with two required lists. Example (review before using):
 
 The administrator must control the environment variables, policy files, workspace and runtime software. The policy is not a defence against a user who can modify the Sterion process, its environment or kernel, or a concurrently modified host workspace. Do not mount sensitive data in the workspace. Resource quotas and enterprise audit logging are separate controls.
 
+## Enterprise audit logging
+
+Enterprise mode writes metadata-only JSON Lines audit events to `audit.jsonl` in the global configuration directory. Set `STERION_AUDIT_FILE` to an absolute path to use a separate administrator-managed destination. The parent directory must already exist. On POSIX the file must be owned by the executing user with private permissions (0600 on creation); symlinks, hard links and audit files inside the workspace or at policy/configuration paths are rejected. If the audit sink is unavailable, new model requests and commands fail closed.
+
+Each event includes a schema version, UTC timestamp, session ID, correlation ID, and event name. Agent runs create unique sessions; standalone library calls use a process session. Model attempts record the approved model/provider and available token counts, and command events record authorization, approval decisions, completion status and return codes. Provider and environment policy denials are recorded. Correlation IDs connect the start and outcome of each operation. Logs exclude prompts, responses, raw command arguments, command output, credentials, endpoints and exception messages. Existing credential redaction applies to the remaining metadata.
+
+The local file is append-only from Sterion's perspective, not tamper-proof or centrally managed. Forward it to an administrator-controlled SIEM collector with appropriate access controls, retention and rotation. A failed outcome write after a provider or command has already run cannot undo that action. These events are not a replacement for provider billing or host security logs.
+
 ## Default config files
 
 ```bash

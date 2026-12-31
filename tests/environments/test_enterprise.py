@@ -286,3 +286,26 @@ def test_unattended_agent_modes_cannot_bypass_enterprise_approval(managed, monke
         assert "approval" in str(agent.execute_actions(message))
     assert approval.call_count == 3
     run.assert_not_called()
+
+
+def test_command_audit_lifecycle_and_payload_exclusion(managed, monkeypatch):
+    root, _, run = managed
+    audit_path = root.parent / "audit.jsonl"
+    monkeypatch.setenv("STERION_AUDIT_FILE", str(audit_path))
+    monkeypatch.setattr(sandbox, "request_approval", Mock(return_value=True))
+    env = EnterpriseEnvironment()
+    run.return_value = subprocess.CompletedProcess([], 0, stdout="private-output")
+    assert env.execute({"command": "python3 -c 'private-argument'"})["returncode"] == 0
+    assert env.execute({"command": "rm -rf private-target"})["returncode"] == 126
+    data = [json.loads(line) for line in audit_path.read_text().splitlines()]
+    assert [r["event"] for r in data] == [
+        "command.requested",
+        "command.approval_requested",
+        "command.approval_decided",
+        "command.authorized",
+        "command.finished",
+        "command.requested",
+        "command.denied",
+    ]
+    assert len({r["correlation_id"] for r in data[:5]}) == 1
+    assert "private-" not in audit_path.read_text()

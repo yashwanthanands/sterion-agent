@@ -6,6 +6,8 @@ from urllib.parse import urlsplit
 
 import yaml
 
+from sterion_agent.utils.audit import audit_denials
+
 SUPPORTED_PROVIDERS = frozenset({"azure", "azure_ai", "hosted_vllm", "ollama", "ollama_chat"})
 _ALLOWED_ADAPTERS = {
     "litellm": "sterion_agent.models.litellm_model.LitellmModel",
@@ -49,6 +51,7 @@ def enterprise_mode_enabled() -> bool:
     raise ModelPolicyError("Invalid STERION_ENTERPRISE_MODE setting.")
 
 
+@audit_denials(ModelPolicyError, "model")
 def enforce_adapter(adapter: str) -> None:
     if enterprise_mode_enabled() and (
         not isinstance(adapter, str) or adapter not in {"", *_ALLOWED_ADAPTERS, *_ALLOWED_ADAPTERS.values()}
@@ -136,6 +139,7 @@ def _load_policy() -> dict[str, str]:
     return approved
 
 
+@audit_denials(ModelPolicyError, "model")
 def enforce_request(model_name: str, kwargs: dict) -> dict:
     """Return request kwargs bound to the approved endpoint; never return credentials in errors."""
     if not enterprise_mode_enabled():
@@ -157,6 +161,7 @@ def enforce_request(model_name: str, kwargs: dict) -> dict:
     return {**kwargs, "api_base": endpoint}
 
 
+@audit_denials(ModelPolicyError, "model")
 def deny_unmanaged_adapter() -> None:
     if enterprise_mode_enabled():
         raise ModelPolicyError("Model adapter is not approved in enterprise mode.")

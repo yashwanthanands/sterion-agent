@@ -19,6 +19,7 @@ from sterion_agent.environments.policy import (
     workspace_cwd,
     workspace_root,
 )
+from sterion_agent.utils.audit import audit_event, correlation_id
 from sterion_agent.utils.security import redact
 
 _BWRAP = Path("/usr/bin/bwrap")
@@ -85,19 +86,27 @@ class EnterpriseEnvironment:
         ]
 
     def execute(self, action: dict, cwd: str = "", *, timeout: int | None = None) -> dict[str, Any]:
+        correlation = correlation_id()
+        audit_event("command.requested", correlation=correlation)
         try:
             if workspace_root() != self.root:
                 raise CommandPolicyError("Approved workspace changed; restart enterprise execution.")
             target = workspace_cwd(self.root, cwd or self.config.cwd)
             argv = parse_command(action.get("command", "") if isinstance(action, dict) else "")
             if command_decision(argv) == "approve":
-                if not request_approval(argv, target):
+                audit_event("command.approval_requested", correlation=correlation, executable=argv[0])
+                approved = request_approval(argv, target)
+                audit_event(
+                    "command.approval_decided", correlation=correlation, outcome="approved" if approved else "rejected"
+                )
+                if not approved:
                     raise CommandPolicyError("Command requires explicit interactive approval; not executed.")
                 # Revalidate after a potentially long wait for the human decision.
                 if workspace_root() != self.root or workspace_cwd(self.root, cwd or self.config.cwd) != target:
                     raise CommandPolicyError("Approved workspace changed; command not executed.")
                 command_decision(argv)
             validate_workspace_mount(self.root)
+            audit_event("command.authorized", correlation=correlation, executable=argv[0])
             result = run_sandbox(
                 self._sandbox_argv(argv, target),
                 shell=False,
@@ -113,13 +122,16 @@ class EnterpriseEnvironment:
             )
             output = {"output": result.stdout, "returncode": result.returncode, "exception_info": ""}
         except CommandPolicyError as exc:
+            audit_event("command.denied", correlation=correlation)
             return {"output": "", "returncode": 126, "exception_info": str(exc)}
         except (OSError, subprocess.TimeoutExpired):
+            audit_event("command.finished", correlation=correlation, outcome="error")
             return {
                 "output": "",
                 "returncode": 126,
                 "exception_info": "Isolated command failed or timed out; no host fallback.",
             }
+        audit_event("command.finished", correlation=correlation, outcome="completed", returncode=result.returncode)
         output = redact(output)
         LocalEnvironment._check_finished(self, output)
         return output

@@ -16,6 +16,7 @@ from sterion_agent.models.utils.actions_toolcall_response import (
     parse_toolcall_actions_response,
 )
 from sterion_agent.models.utils.retry import retry
+from sterion_agent.utils.audit import audited_model_call
 
 logger = logging.getLogger("sterion.litellm_response_model")
 
@@ -58,7 +59,8 @@ class LitellmResponseModel(LitellmModel):
 
     def _query(self, messages: list[dict[str, str]], **kwargs):
         try:
-            return litellm.responses(
+            return audited_model_call(
+                litellm.responses,
                 model=self.config.model_name,
                 input=messages,
                 tools=[BASH_TOOL_RESPONSE_API],

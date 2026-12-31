@@ -38,7 +38,9 @@ def _audit_path() -> Path:
             raise AuditError("Enterprise audit file must be outside the workspace.")
     protected = [global_config_dir / ".env"]
     protected += [
-        Path(value) for key in ("STERION_MODEL_POLICY_FILE", "STERION_COMMAND_POLICY_FILE") if (value := os.getenv(key))
+        Path(value)
+        for key in ("STERION_MODEL_POLICY_FILE", "STERION_COMMAND_POLICY_FILE", "LITELLM_MODEL_REGISTRY_PATH")
+        if (value := os.getenv(key))
     ]
     if any(path == p.resolve() for p in protected):
         raise AuditError("Enterprise audit file must be separate from configuration and policy files.")
@@ -132,11 +134,13 @@ def usage_metadata(response) -> dict[str, int]:
 def audited_model_call(transport, *, model: str, **kwargs):
     if not enterprise_audit_enabled():
         return transport(model=model, **kwargs)
+    from sterion_agent.models.budget import governed_model_call
+
     correlation = correlation_id()
     metadata = {"model": model[:256], "provider": model.partition("/")[0]}
     audit_event("model.requested", correlation=correlation, **metadata)
     try:
-        response = transport(model=model, **kwargs)
+        response = governed_model_call(transport, model=model, correlation=correlation, **kwargs)
     except BaseException:
         audit_event("model.finished", correlation=correlation, outcome="error", **metadata)
         raise

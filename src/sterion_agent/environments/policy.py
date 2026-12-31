@@ -128,8 +128,9 @@ def workspace_root() -> Path:
         ),
     ]
     protected = [home, _policy_path(), *(p.resolve() for p in private_dirs)]
-    if model_policy := os.getenv("STERION_MODEL_POLICY_FILE"):
-        protected.append(Path(model_policy).resolve())
+    for key in ("STERION_MODEL_POLICY_FILE", "LITELLM_MODEL_REGISTRY_PATH"):
+        if path := os.getenv(key):
+            protected.append(Path(path).resolve())
     system_paths = [
         Path(p).resolve()
         for p in ("/etc", "/usr", "/proc", "/sys", "/dev", "/run", "/boot", "/var/lib", "/bin", "/lib", "/lib64")

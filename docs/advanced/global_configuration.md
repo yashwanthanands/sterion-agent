@@ -176,6 +176,24 @@ Each event includes a schema version, UTC timestamp, session ID, correlation ID,
 
 The local file is append-only from Sterion's perspective, not tamper-proof or centrally managed. Forward it to an administrator-controlled SIEM collector with appropriate access controls, retention and rotation. A failed outcome write after a provider or command has already run cannot undo that action. These events are not a replacement for provider billing or host security logs.
 
+## Enterprise cost and usage governance
+
+Configure optional process-wide enterprise limits before the first enterprise model request. Unset limits are disabled. Values must be positive; malformed settings fail closed. These limits apply to all approved LiteLLM adapters, context compaction, and retry attempts, independently of the ordinary agent step and cost settings.
+
+```bash
+export STERION_ENTERPRISE_CALL_LIMIT=100
+export STERION_ENTERPRISE_COST_LIMIT_USD=10.00
+export STERION_ENTERPRISE_REQUEST_RESERVE_USD=0.50
+export STERION_ENTERPRISE_MAX_OUTPUT_TOKENS=4096
+```
+
+- The call limit checks before transport and counts each attempted Sterion model request, including failures. The output limit injects a completion/Responses API limit if omitted and rejects larger or conflicting explicit limits. With governance enabled, LiteLLM and SDK retry settings are set to zero; Sterion retries are individually counted. Provider-side retries and token-cap enforcement remain provider-dependent.
+- The cost limit requires a positive per-request USD reservation no greater than the total limit. Select a conservative upper bound for **every** allowed deployment, taking into account its maximum input/output and pricing. A lock reserves funds before the request, including concurrent requests. Successful requests reconcile against LiteLLM's calculated cost; failures retain the full reservation, and unknown, zero or above-reservation reported costs halt further requests. Free/local models can use call-only limits when reliable cost information is unavailable.
+- In enterprise mode, custom LiteLLM pricing registries must be selected through the administrator-managed `LITELLM_MODEL_REGISTRY_PATH` and reside outside the workspace; agent configuration cannot select another registry.
+- Audit events include budget decisions, reservations, settled estimates and available token counts. Changes to budget settings require a process restart; the ledger is in-memory and shared within a process, not across workers, machines or restarts.
+
+Cost reservations are not a hard guarantee of provider billing: an incorrect reservation, stale price metadata, provider-side retries or billing outside Sterion can exceed the configured estimate. Use provider quotas and centrally enforced billing limits for production. The existing `STERION_GLOBAL_*` and agent limits remain unchanged; the enterprise limits add pre-request checks. No currency conversion or paid connectivity checks are performed by the policy.
+
 ## Default config files
 
 ```bash

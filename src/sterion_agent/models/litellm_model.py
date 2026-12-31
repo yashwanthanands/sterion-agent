@@ -11,6 +11,7 @@ from pydantic import BaseModel
 
 from sterion_agent.exceptions import FormatError
 from sterion_agent.models import GLOBAL_MODEL_STATS
+from sterion_agent.models.budget import enforce_pricing_registry
 from sterion_agent.models.policy import enforce_request
 from sterion_agent.models.utils.actions_toolcall import (
     BASH_TOOL,
@@ -67,6 +68,7 @@ class LitellmModel:
         register_secrets(kwargs)
         self.config = config_class(**kwargs)
         enforce_request(self.config.model_name, self.config.model_kwargs)
+        enforce_pricing_registry(self.config.litellm_model_registry)
         if self.config.litellm_model_registry and Path(self.config.litellm_model_registry).is_file():
             litellm.utils.register_model(json.loads(Path(self.config.litellm_model_registry).read_text()))
 

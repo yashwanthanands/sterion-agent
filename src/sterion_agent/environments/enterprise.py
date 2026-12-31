@@ -3,7 +3,6 @@
 import platform
 import subprocess
 from pathlib import Path
-from subprocess import run as run_sandbox
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -28,6 +27,7 @@ from sterion_agent.environments.policy import (
     workspace_cwd,
     workspace_root,
 )
+from sterion_agent.environments.runtime import run_sandbox
 from sterion_agent.environments.workspace import DisposableWorkspace
 from sterion_agent.utils.audit import audit_event, correlation_id
 from sterion_agent.utils.security import redact
@@ -169,6 +169,7 @@ class EnterpriseEnvironment:
                 env={},
                 cwd="/",
                 timeout=timeout or self.config.timeout,
+                writable_roots=(self.root,),
             )
             output = {"output": result.stdout, "returncode": result.returncode, "exception_info": ""}
         except CommandPolicyError as exc:
@@ -207,6 +208,8 @@ class EnterpriseEnvironment:
                     env={},
                     cwd="/",
                     timeout=min(timeout, build[-1]) if timeout is not None else build[-1],
+                    writable_roots=(build[0], build[1]),
+                    build=True,
                 )
         except (OSError, subprocess.TimeoutExpired, CommandPolicyError):
             audit_event("build.finished", correlation=correlation, outcome="error")

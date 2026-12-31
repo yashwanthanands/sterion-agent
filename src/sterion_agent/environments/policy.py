@@ -179,15 +179,36 @@ def workspace_cwd(root: Path, cwd: str) -> str:
     return str(Path("/workspace") / path.relative_to(root))
 
 
-def _load_policy() -> tuple[set[tuple[str, ...]], set[str], set[str], dict | None]:
+# Overrides can only tighten these per-command ceilings.
+RUNTIME_DEFAULTS = {
+    "memory_mb": 2048,
+    "cpu_millis": 2000,
+    "pids": 128,
+    "file_mb": 128,
+    "tmp_mb": 256,
+    "output_kb": 256,
+    "command_timeout_seconds": 120,
+    "build_timeout_seconds": 900,
+    "workspace_mb": 128,
+    "build_mb": 3072,
+    "workspace_entries": 20000,
+    "build_entries": 150000,
+}
+
+
+def runtime_policy() -> dict[str, int]:
+    return _load_policy()[4]
+
+
+def _load_policy() -> tuple[set[tuple[str, ...]], set[str], set[str], dict | None, dict[str, int]]:
     try:
         data = json.loads(_policy_path().read_text(encoding="utf-8"), object_pairs_hook=_unique_keys)
     except (OSError, UnicodeError, json.JSONDecodeError):
         raise CommandPolicyError("Enterprise command policy could not be loaded.") from None
     if (
         not isinstance(data, dict)
-        or not {"allow", "approve"} <= set(data) <= {"allow", "approve", "file_operations", "java_build"}
-        or any(not isinstance(data[k], list) for k in data if k != "java_build")
+        or not {"allow", "approve"} <= set(data) <= {"allow", "approve", "file_operations", "java_build", "runtime"}
+        or any(not isinstance(data[k], list) for k in data if k not in {"java_build", "runtime"})
     ):
         raise CommandPolicyError("Invalid enterprise command policy structure.")
     allowed = {parse_command(command) for command in data["allow"]}
@@ -209,11 +230,19 @@ def _load_policy() -> tuple[set[tuple[str, ...]], set[str], set[str], dict | Non
         or not 1 <= build.get("timeout_seconds", 180) <= 900
     ):
         raise CommandPolicyError("Invalid enterprise Java build policy.")
-    return allowed, approval, set(operations), build
+    runtime = data.get("runtime", {})
+    if (
+        not isinstance(runtime, dict)
+        or not set(runtime) <= set(RUNTIME_DEFAULTS)
+        or any(type(v) is not int or not 1 <= v <= RUNTIME_DEFAULTS[k] for k, v in runtime.items())
+        or runtime.get("cpu_millis", 2000) < 10
+    ):
+        raise CommandPolicyError("Invalid enterprise runtime limits.")
+    return allowed, approval, set(operations), build, RUNTIME_DEFAULTS | runtime
 
 
 def load_command_policy() -> tuple[set[tuple[str, ...]], set[str]]:
-    allowed, approval, _, _ = _load_policy()
+    allowed, approval, _, _, _ = _load_policy()
     return allowed, approval
 
 

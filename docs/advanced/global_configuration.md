@@ -384,3 +384,48 @@ STERION_DEFAULT_RUN="sterion_agent.run.sterion"
 ```
 
 {% include-markdown "_footer.md" %}
+
+### Enterprise sandbox runtime limits (0.2.5)
+
+External enterprise commands and offline Java builds now require Linux, Bubblewrap
+(with `--size` and `--seccomp`), libseccomp.so.2, and an administrator-delegated
+cgroup v2 subtree. Set `STERION_CGROUP_ROOT` to the absolute path of that dedicated
+subtree below `/sys/fs/cgroup`; its `cgroup.subtree_control` must already enable
+`cpu`, `memory` and `pids`. Sterion never enables controllers or changes host
+system configuration. It creates a fresh child per invocation, verifies the
+limits, runs a bounded sandbox health probe, and kills and verifies the empty
+child cgroup on exit. Missing support or a failed probe prevents execution;
+there is no host fallback. A cleanup failure stops the session.
+
+The optional `runtime` object in the existing command policy can tighten these
+ceilings (positive integers only; CPU minimum 10 millicores):
+
+| Policy key | Default |
+| --- | ---: |
+| `memory_mb` | 2048 |
+| `cpu_millis` | 2000 |
+| `pids` | 128 |
+| `file_mb` | 128 |
+| `tmp_mb` | 256 |
+| `output_kb` | 256 |
+| `command_timeout_seconds` | 120 |
+| `build_timeout_seconds` | 900 |
+| `workspace_mb` | 128 |
+| `build_mb` | 3072 |
+| `workspace_entries` | 20000 |
+| `build_entries` | 150000 |
+
+CPU is a throttled rate, not a cumulative CPU-time budget. Memory swap is disabled,
+core dumps are disabled, and open files are limited to 512. The private tmpfs
+has a hard size limit; individual file writes have a kernel file-size limit.
+Writable workspace/build trees are sampled before, during and after each command;
+this is **not** a hard aggregate filesystem quota and bursts between samples can
+exceed it. Administrators must supply filesystem quotas for production.
+The syscall denylist is defense in depth, not a complete syscall allowlist.
+Output above the cap is discarded rather than returning incomplete unredacted
+data. Existing file-operation and workspace export limits still apply.
+
+The current local ceiling is not a centrally enforced organization policy. Live
+kernel verification on a suitable Linux runner is required before enterprise
+rollout. For the opt-in offline smoke test set `STERION_TEST_CGROUP_ROOT` to an
+administrator-delegated test subtree and run `pytest tests/environments/test_runtime.py`.

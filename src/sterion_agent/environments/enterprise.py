@@ -8,6 +8,14 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from sterion_agent.environments.build import (
+    BUILD_COMMAND,
+    DIRECT_BUILD_TOOLS,
+    _project,
+    detect,
+    parse_build,
+    prepare_build,
+)
 from sterion_agent.environments.files import FILE_PREFIX, execute_file_action
 from sterion_agent.environments.local import LocalEnvironment
 from sterion_agent.environments.policy import (
@@ -59,7 +67,7 @@ class EnterpriseEnvironment:
     def __exit__(self, *args):
         self.close()
 
-    def _sandbox_argv(self, argv: tuple[str, ...], cwd: str) -> list[str]:
+    def _sandbox_argv(self, argv: tuple[str, ...], cwd: str, *, build=None) -> list[str]:
         cmd = [
             str(_BWRAP),
             "--unshare-all",
@@ -75,6 +83,28 @@ class EnterpriseEnvironment:
         for directory in ("/usr", "/bin", "/lib", "/lib64", "/etc/alternatives"):
             if Path(directory).is_dir():
                 cmd.extend(["--ro-bind", directory, directory])
+        root = self.root
+        executable = [f"/usr/bin/{argv[0]}", *argv[1:]]
+        env = {"PATH": "/usr/bin:/bin", "HOME": "/tmp", "LANG": "C.UTF-8"}
+        if build is not None:
+            root, cache, config, home, executable, _ = build
+            cmd.extend(
+                ["--bind", str(cache), "/sterion-build-cache", "--ro-bind", str(config), "/sterion-build-config"]
+            )
+            # Debian's OpenJDK configuration is external to the JDK; never bind all of /etc.
+            for directory in ("/etc/java-21-openjdk", "/etc/ssl/certs/java"):
+                if Path(directory).is_dir():
+                    cmd.extend(["--ro-bind", directory, directory])
+            env.update(
+                {
+                    "JAVA_HOME": str(home),
+                    "PATH": f"{home}/bin:/usr/bin:/bin",
+                    "HOME": "/sterion-build-cache/home",
+                    "GRADLE_USER_HOME": "/sterion-build-cache/gradle",
+                    "MAVEN_SKIP_RC": "true",
+                    "JAVA_TOOL_OPTIONS": "-Duser.home=/sterion-build-cache/home",
+                }
+            )
         return [
             *cmd,
             "--tmpfs",
@@ -84,22 +114,13 @@ class EnterpriseEnvironment:
             "--dev",
             "/dev",
             "--bind",
-            str(self.root),
+            str(root),
             "/workspace",
             "--chdir",
             cwd,
-            "--setenv",
-            "PATH",
-            "/usr/bin:/bin",
-            "--setenv",
-            "HOME",
-            "/tmp",
-            "--setenv",
-            "LANG",
-            "C.UTF-8",
+            *(part for key, value in env.items() for part in ("--setenv", key, value)),
             "--",
-            f"/usr/bin/{argv[0]}",
-            *argv[1:],
+            *executable,
         ]
 
     def execute(self, action: dict, cwd: str = "", *, timeout: int | None = None) -> dict[str, Any]:
@@ -112,6 +133,9 @@ class EnterpriseEnvironment:
             self.workspace.validate()
             target = workspace_cwd(self.root, cwd or self.config.cwd)
             argv = parse_command(command)
+            if argv[0] in DIRECT_BUILD_TOOLS:
+                raise CommandPolicyError("Use the policy-controlled sterion-build command for Maven or Gradle.")
+            build_request = parse_build(argv) if argv[0] == BUILD_COMMAND else None
             if command_decision(argv) == "approve":
                 audit_event("command.approval_requested", correlation=correlation, executable=argv[0])
                 approved = request_approval(argv, target)
@@ -127,6 +151,12 @@ class EnterpriseEnvironment:
                 command_decision(argv)
             validate_workspace_mount(self.root)
             audit_event("command.authorized", correlation=correlation, executable=argv[0])
+            if build_request is not None:
+                output = self._execute_build(argv, build_request, correlation, timeout)
+                audit_event(
+                    "command.finished", correlation=correlation, outcome="completed", returncode=output["returncode"]
+                )
+                return redact(output)
             result = run_sandbox(
                 self._sandbox_argv(argv, target),
                 shell=False,
@@ -155,6 +185,45 @@ class EnterpriseEnvironment:
         output = redact(output)
         LocalEnvironment._check_finished(self, output)
         return output
+
+    def _execute_build(self, argv, request, correlation, timeout):
+        tool, goal, relative = request
+        if tool == "detect":
+            text = detect(_project(self.root, relative))
+            return {"output": text, "returncode": 0, "exception_info": ""}
+        audit_event("build.requested", correlation=correlation, build_tool=tool, goal=goal)
+        try:
+            with prepare_build(self.workspace, tool, goal, relative) as build:
+                target = str(Path("/workspace") / relative)
+                result = run_sandbox(
+                    self._sandbox_argv(argv, target, build=build),
+                    shell=False,
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    env={},
+                    cwd="/",
+                    timeout=min(timeout, build[-1]) if timeout is not None else build[-1],
+                )
+        except (OSError, subprocess.TimeoutExpired, CommandPolicyError):
+            audit_event("build.finished", correlation=correlation, outcome="error")
+            raise
+        audit_event(
+            "build.finished",
+            correlation=correlation,
+            outcome="completed" if result.returncode == 0 else "failed",
+            returncode=result.returncode,
+        )
+        return {
+            "output": result.stdout,
+            "returncode": result.returncode,
+            "exception_info": ""
+            if result.returncode == 0
+            else "Offline build failed. Review compilation/test output; missing dependencies require an administrator-approved cache refresh.",
+        }
 
     def get_template_vars(self, **kwargs) -> dict[str, Any]:
         return {**platform.uname()._asdict(), "cwd": "/workspace", **kwargs}

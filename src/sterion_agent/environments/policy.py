@@ -179,15 +179,15 @@ def workspace_cwd(root: Path, cwd: str) -> str:
     return str(Path("/workspace") / path.relative_to(root))
 
 
-def _load_policy() -> tuple[set[tuple[str, ...]], set[str], set[str]]:
+def _load_policy() -> tuple[set[tuple[str, ...]], set[str], set[str], dict | None]:
     try:
         data = json.loads(_policy_path().read_text(encoding="utf-8"), object_pairs_hook=_unique_keys)
     except (OSError, UnicodeError, json.JSONDecodeError):
         raise CommandPolicyError("Enterprise command policy could not be loaded.") from None
     if (
         not isinstance(data, dict)
-        or not {"allow", "approve"} <= set(data) <= {"allow", "approve", "file_operations"}
-        or any(not isinstance(data[k], list) for k in data)
+        or not {"allow", "approve"} <= set(data) <= {"allow", "approve", "file_operations", "java_build"}
+        or any(not isinstance(data[k], list) for k in data if k != "java_build")
     ):
         raise CommandPolicyError("Invalid enterprise command policy structure.")
     allowed = {parse_command(command) for command in data["allow"]}
@@ -199,12 +199,28 @@ def _load_policy() -> tuple[set[tuple[str, ...]], set[str], set[str]]:
     operations = data.get("file_operations", [])
     if any(not isinstance(op, str) or op not in FILE_OPERATIONS for op in operations):
         raise CommandPolicyError("Invalid enterprise file operation.")
-    return allowed, approval, set(operations)
+    build = data.get("java_build")
+    if "java_build" in data and (
+        not isinstance(build, dict)
+        or not {"java_home"} <= set(build) <= {"java_home", "maven_repository", "gradle_modules", "timeout_seconds"}
+        or not {"maven_repository", "gradle_modules"} & set(build)
+        or any(not isinstance(v, str) or not Path(v).is_absolute() for k, v in build.items() if k != "timeout_seconds")
+        or type(build.get("timeout_seconds", 180)) is not int
+        or not 1 <= build.get("timeout_seconds", 180) <= 900
+    ):
+        raise CommandPolicyError("Invalid enterprise Java build policy.")
+    return allowed, approval, set(operations), build
 
 
 def load_command_policy() -> tuple[set[tuple[str, ...]], set[str]]:
-    allowed, approval, _ = _load_policy()
+    allowed, approval, _, _ = _load_policy()
     return allowed, approval
+
+
+def java_build_policy() -> dict:
+    if (build := _load_policy()[3]) is None:
+        raise CommandPolicyError("Enterprise Java builds require an explicit java_build policy.")
+    return build
 
 
 def file_operation_allowed(operation: str) -> None:

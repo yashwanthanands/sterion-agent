@@ -158,6 +158,10 @@ class DefaultAgent:
                 "Use JSON escapes for multiline text; create never overwrites, replace requires one exact match, "
                 "and mkdir creates one directory. Use small read line ranges. "
                 "Do not use heredocs, redirects, sed or shell workarounds to edit files. "
+                "For Java projects use sterion-build detect, then sterion-build maven compile|test|verify "
+                "or sterion-build gradle compile|test|verify with an optional root-relative project directory. "
+                "Managed builds run offline in a separate validation copy, using approved tooling and caches. "
+                "Review build output, fix errors in the draft, and run the build again. Do not run repository wrappers. "
                 "Finish with the approved command echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT."
             )
         self.add_messages(

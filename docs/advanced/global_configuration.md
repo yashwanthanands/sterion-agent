@@ -153,12 +153,12 @@ export STERION_WORKSPACE_ROOT=/home/developer/work/sterion-project
 export STERION_COMMAND_POLICY_FILE=/etc/sterion/commands.json
 ```
 
-The policy is JSON, with two required command lists and an optional file-operation list. Example (review before using):
+The policy is JSON, with two required command lists, an optional file-operation list, and an optional Java build configuration. Example (review before using):
 
 ```json
 {
   "allow": ["pwd", "ls -la", "echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT"],
-  "approve": ["ls", "grep", "git", "python3", "mvn"],
+  "approve": ["ls", "grep", "git", "python3", "sterion-build"],
   "file_operations": ["read", "mkdir", "create", "replace"]
 }
 ```
@@ -167,7 +167,7 @@ The policy is JSON, with two required command lists and an optional file-operati
 - Approval requires an interactive terminal and typing `APPROVE`. Agent-supplied approval flags, `--yolo`, existing action whitelists, and unattended runs cannot bypass this check. The ordinary interactive confirmation is replaced by the enterprise policy when enterprise mode is enabled.
 - Commands are a single executable with literal arguments, resolved under `/usr/bin`. Shell chaining, pipes, redirections, shell expansion, direct shell launch and direct invocation of blocked tools (including `sudo`, `rm`, `dd`, `mount`, and common network clients) are not supported. Use individual commands. A permitted interpreter or build tool can still execute repository code and modify or delete workspace files; approve such commands carefully. This is not a universal destructive-operation detector.
 - A fresh, disposable committed Git snapshot is mounted writable at `/workspace`; the original checkout and its Git metadata are never mounted. System runtime directories are read-only, `/tmp` is ephemeral, and host home/config directories, credentials, and command network access are not forwarded. Nested mounts, special files and multiply linked files are rejected. The working directory must resolve inside the disposable snapshot. Existing configured environment variables are ignored in enterprise mode.
-- The sandbox intentionally does not mount host user tool caches, arbitrary tool paths, secrets or the full `/etc`. Build tools and dependencies must already be available in the managed runtime; downloads are not supported in commands. Check tool compatibility and namespace enforcement on the target Linux host before production use.
+- The sandbox intentionally does not mount host user tool caches, arbitrary tool paths, secrets or the full `/etc`. Managed Java builds use the dedicated offline build interface below. Downloads are not supported in commands. Check tool compatibility and namespace enforcement on the target Linux host before production use.
 
 The administrator must control the environment variables, policy files, workspace and runtime software. The policy is not a defence against a user who can modify the Sterion process, its environment or kernel, or a concurrently modified host workspace. Do not mount sensitive data in the workspace. Resource quotas and enterprise audit logging are separate controls.
 
@@ -188,7 +188,7 @@ sterion-file {"operation":"replace","path":"src/main/java/App.java","old_text":"
 - Create never overwrites; replace requires exactly one non-empty matching fragment and publishes the updated file atomically, preserving ordinary permission bits. Parent directories must exist; mkdir creates one directory. No deletion, binary editing, permission changes or shell execution is provided.
 - Absolute paths, traversal, hidden paths (including Git/IDE metadata), symlinks, hard links, special files, nested mounts, common credential filenames and selected build-wrapper/config paths are denied. These are descriptor-relative host file operations, not commands running inside Bubblewrap.
 - File events contain operation identifiers and decisions, never paths or contents. The existing credential redactor applies to returned text and saved agent history. It is not complete DLP.
-- These restrictions apply to the file interface only. Other allowed commands may still change repository files, and repository source or build code can execute later. Use a disposable, non-sensitive workspace, avoid concurrent host modifications and review every diff before execution or merge. Workspace isolation now protects the original checkout; build runtime hardening remains a separate phase.
+- These restrictions apply to the file interface only. Other allowed commands may still change repository files, and repository source or build code can execute later. Use a disposable, non-sensitive workspace, avoid concurrent host modifications and review every diff before execution or merge. Workspace isolation protects the original checkout; managed Java builds use an additional validation copy.
 
 ## Disposable Git workspace and review (Phase 2.6.3)
 
@@ -240,6 +240,82 @@ Review does not guarantee generated code is safe to build or run.
 This isolation assumes the administrator controls the source, process and runtime; it does not
 defend against a hostile concurrent host process or compromised Git/kernel. Live namespace
 enforcement and resource limits are separate controls.
+
+## Managed Java 21, Maven and Gradle builds (Phase 2.6.4)
+
+The enterprise mode supports a reserved `sterion-build` command. It is not a host executable.
+It detects project descriptors and validates the current disposable draft in a second temporary
+copy. Compilation, unit tests and verification use fixed offline commands; build outputs and
+build-script mutations are discarded, so compiled classes and test reports cannot enter the
+review patch. The model receives redacted build output and return codes for analysis and correction.
+
+Example administrator-managed command policy (replace the paths with approved runtime and
+dependency seed paths):
+
+```json
+{
+  "allow": ["sterion-build detect", "echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT"],
+  "approve": ["sterion-build", "ls", "grep"],
+  "file_operations": ["read", "create", "replace", "mkdir"],
+  "java_build": {
+    "java_home": "/usr/lib/jvm/java-21-openjdk-amd64",
+    "maven_repository": "/opt/sterion/dependencies/repository",
+    "gradle_modules": "/opt/sterion/dependencies/modules-2",
+    "timeout_seconds": 180
+  }
+}
+```
+
+`java_build` is optional and absent by default. A build needs both a valid configuration and
+explicit command authorization. The administrator can list exact invocations in `allow` for
+unattended validation; `approve` requires interactive approval for each invocation. Detection
+does not need a configured runtime but still requires command authorization.
+
+| Agent action | Fixed operation |
+| --- | --- |
+| `sterion-build detect` | Identify Maven/Gradle descriptors and a Spring Boot marker |
+| `sterion-build maven compile` | Maven offline compile |
+| `sterion-build maven test` | Maven offline test |
+| `sterion-build maven verify` | Maven offline verify |
+| `sterion-build gradle compile` | Gradle offline classes |
+| `sterion-build gradle test` | Gradle offline test |
+| `sterion-build gradle verify` | Gradle offline check |
+
+An optional final root-relative project directory supports multi-module layouts, for example
+`sterion-build maven test services/orders`. No arbitrary properties, task names, flags, shell
+operators or absolute project paths are accepted. Direct `mvn` and `gradle` invocations are
+denied in enterprise mode; migrate older policies to `sterion-build`. Repository wrappers
+(`mvnw` and `gradlew`) are never launched by the managed interface. Other independently
+approved interpreters remain capable of executing code within their isolated command sandbox.
+
+- Provision a complete Java 21 JDK (including `javac`) under `/usr/lib/jvm` and Java-21-compatible
+  Maven and Gradle distributions exposed as `/usr/bin/mvn` and `/usr/bin/gradle`. Use approved
+  installations that work with the narrow sandbox mounts. No tools are installed or downloaded
+  by Sterion. Only the Java configuration and public Java trust-store directories under
+  `/etc` are mounted read-only where present; host Maven settings are not mounted.
+- At least one dependency seed must be configured. Provide the approved Maven **repository**
+  directory or Gradle **modules-2** dependency-cache directory, not a user's complete `.m2`
+  or `.gradle` home. The seeds must contain all required dependency/plugin metadata and artifacts
+  for the exact project and tool versions. Provision them separately under administrator control;
+  no repository credentials, init scripts, private keys or user configuration should be present.
+- A private, writable copy of the selected seed is made for every build, bounded to 100,000 files
+  and 2 GiB. Links, special files and nested mounts are denied. Original caches are not mounted
+  and are never updated by the agent. Maven is given generated empty offline settings and an
+  explicit local repository; Gradle is given an isolated user home, offline mode and no persistent
+  daemon/build cache. Missing dependencies fail rather than falling back to network downloads.
+- The project must have a supported descriptor. Maven launch configuration
+  (`.mvn/maven.config`, `.mvn/jvm.config`, `.mvn/extensions.xml`) is rejected to prevent
+  overrides of the managed invocation. Maven and Gradle build code and plugins are still
+  executable code: approve only reviewed projects and dependency seeds. A successful build
+  does not imply a safe application or complete tests.
+- An independent build timeout defaults to 180 seconds and must be between 1 and 900 seconds.
+  Each invocation runs with a cleared host environment and the existing isolated network,
+  process and filesystem namespaces. A build failure returns redacted diagnostics; the agent
+  can edit the draft and retry. Build outputs are never interpreted as task-completion signals.
+- Audit events record the selected build system, goal, outcome and return code, but not project
+  paths, cache contents or build logs. The source checkout and review-only patch semantics
+  remain unchanged. Native Windows execution, actual tool compatibility, offline cache
+  completeness and live sandbox isolation require validation on the approved target host.
 
 ## Enterprise audit logging
 

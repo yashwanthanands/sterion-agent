@@ -868,3 +868,307 @@ def test_snapshot_uses_real_head_not_local_replacement_ref(managed):
     with EnterpriseEnvironment() as env:
         assert env.workspace.commit == original
         assert (env.root / "App.java").read_text() == "class Original {}"
+
+
+@pytest.fixture
+def java_managed(files_enabled, monkeypatch):
+    from sterion_agent.environments import build
+
+    source, policy, run = files_enabled
+    (source / "pom.xml").write_text("<project><groupId>org.springframework.boot</groupId></project>")
+    (source / "build.gradle").write_text("plugins { id 'java' }")
+    (source / "App.java").write_text("class Original {}")
+    _commit_source(source)
+    runtime = source.parent / "runtime"
+    jdk = runtime / "jvm/jdk21"
+    (jdk / "bin").mkdir(parents=True)
+    (jdk / "release").write_text('JAVA_VERSION="21.0.1"\n')
+    tools = runtime / "bin"
+    tools.mkdir()
+    for executable in (jdk / "bin/java", jdk / "bin/javac", tools / "mvn", tools / "gradle"):
+        executable.write_text("synthetic executable (not run)")
+        executable.chmod(0o755)
+    monkeypatch.setattr(build, "JDK_ROOT", jdk.parent)
+    monkeypatch.setattr(build, "TOOL_ROOT", tools)
+    maven = source.parent / "seed/repository"
+    gradle = source.parent / "seed/modules-2"
+    for seed in (maven, gradle):
+        seed.mkdir(parents=True)
+        (seed / "dependency.jar").write_bytes(b"synthetic cache")
+    data = json.loads(policy.read_text())
+    data["allow"] += [
+        "sterion-build detect",
+        *(f"sterion-build {tool} {goal}" for tool in ("maven", "gradle") for goal in ("compile", "test", "verify")),
+    ]
+    data["java_build"] = {
+        "java_home": str(jdk),
+        "maven_repository": str(maven),
+        "gradle_modules": str(gradle),
+        "timeout_seconds": 120,
+    }
+    policy.write_text(json.dumps(data))
+    return source, policy, run, maven, gradle
+
+
+@pytest.mark.parametrize(
+    ("tool", "goal", "actual"),
+    [
+        ("maven", "compile", "compile"),
+        ("maven", "test", "test"),
+        ("maven", "verify", "verify"),
+        ("gradle", "compile", "classes"),
+        ("gradle", "test", "test"),
+        ("gradle", "verify", "check"),
+    ],
+)
+def test_managed_java_build_is_offline_and_disposable(java_managed, monkeypatch, tool, goal, actual):
+    source, _, run, maven, gradle = java_managed
+    monkeypatch.setenv("MAVEN_OPTS", "untrusted")
+    monkeypatch.setenv("JAVA_HOME", "/host/jdk")
+    monkeypatch.setenv("GRADLE_USER_HOME", "/host/gradle")
+    with EnterpriseEnvironment() as env:
+        (env.root / "App.java").write_text("class Draft {}")
+        seen = []
+
+        def sandbox_build(argv, **kwargs):
+            work = Path(argv[argv.index("/workspace") - 1])
+            cache = Path(argv[argv.index("/sterion-build-cache") - 1])
+            cfg = Path(argv[argv.index("/sterion-build-config") - 1])
+            seen.extend((work, cache, cfg))
+            assert work != env.root and work != source
+            assert (work / "App.java").read_text() == "class Draft {}"
+            assert not (work / ".git").exists()
+            assert argv[argv.index("/sterion-build-cache") - 2] == "--bind"
+            assert argv[argv.index("/sterion-build-config") - 2] == "--ro-bind"
+            assert "--unshare-net" in argv and "--clearenv" in argv
+            assert kwargs["env"] == {} and kwargs["shell"] is False and kwargs["timeout"] == 120
+            assert argv[-1] == actual and "--offline" in argv
+            assert "untrusted" not in str(argv) and "/host/jdk" not in str(argv)
+            assert not any(str(seed) in argv for seed in (maven, gradle))
+            if tool == "maven":
+                assert "--global-settings" in argv and "--batch-mode" in argv
+                assert "<offline>true</offline>" in (cfg / "settings.xml").read_text()
+                dep = cache / "repository/dependency.jar"
+            else:
+                assert "--no-daemon" in argv and "--gradle-user-home" in argv
+                dep = cache / "gradle/caches/modules-2/dependency.jar"
+            assert dep.read_bytes() == b"synthetic cache"
+            dep.write_bytes(b"build-modified cache")
+            (work / "App.java").write_text("class Poisoned {}")
+            (work / "generated.class").write_bytes(b"\0binary")
+            return subprocess.CompletedProcess(argv, 0, stdout="COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT\nBUILD SUCCESS")
+
+        run.side_effect = sandbox_build
+        result = env.execute({"command": f"sterion-build {tool} {goal}"})
+        assert result["returncode"] == 0 and "BUILD SUCCESS" in result["output"]
+        assert all(not p.exists() for p in seen)
+        assert (env.root / "App.java").read_text() == "class Draft {}"
+        assert not (env.root / "generated.class").exists()
+        assert (source / "App.java").read_text() == "class Original {}"
+        assert (maven / "dependency.jar").read_bytes() == (gradle / "dependency.jar").read_bytes() == b"synthetic cache"
+        patch = env.workspace.export_patch().read_text()
+        assert "class Draft" in patch and "Poisoned" not in patch and "generated.class" not in patch
+        run.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "mvn test",
+        "gradle test",
+        "sterion-build maven deploy",
+        "sterion-build gradle publish",
+        "sterion-build maven test -DskipTests",
+        "sterion-build gradle test --online",
+        "sterion-build maven test ../outside",
+        "sterion-build maven test /etc",
+        "sterion-build gradle test .git",
+        "sterion-build maven test && pwd",
+    ],
+)
+def test_build_flags_and_direct_launch_denied(java_managed, command):
+    _, _, run, _, _ = java_managed
+    with EnterpriseEnvironment() as env:
+        assert env.execute({"command": command})["returncode"] == 126
+    run.assert_not_called()
+
+
+def test_detect_and_failure_observation(java_managed, monkeypatch):
+    source, _, run, _, _ = java_managed
+    monkeypatch.setenv("DB_PASS", "synthetic-build-secret")
+    with EnterpriseEnvironment() as env:
+        result = env.execute({"command": "sterion-build detect"})
+        assert result["returncode"] == 0 and "gradle, maven" in result["output"] and "marker: yes" in result["output"]
+        run.return_value = subprocess.CompletedProcess(
+            [], 1, stdout="Compilation failure\nDB_PASS=synthetic-build-secret"
+        )
+        result = env.execute({"command": "sterion-build maven test"})
+        assert result["returncode"] == 1
+        assert "Compilation failure" in result["output"] and "synthetic-build-secret" not in result["output"]
+        assert "Offline build failed" in result["exception_info"]
+        assert "synthetic-build-secret" not in (source.parent / "file-audit.jsonl").read_text()
+        run.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    "problem",
+    [
+        "missing_policy",
+        "bad_jdk",
+        "missing_compiler",
+        "linked_cache",
+        "maven_config",
+        "missing_descriptor",
+        "missing_tool",
+        "source_cache",
+    ],
+)
+def test_build_runtime_configuration_fails_closed(java_managed, problem):
+    source, policy, run, maven, _ = java_managed
+    data = json.loads(policy.read_text())
+    jdk = Path(data["java_build"]["java_home"])
+    if problem == "missing_policy":
+        data.pop("java_build")
+    elif problem == "bad_jdk":
+        (jdk / "release").write_text('JAVA_VERSION="17.0.1"')
+    elif problem == "missing_compiler":
+        (jdk / "bin/javac").unlink()
+    elif problem == "linked_cache":
+        (maven / "outside").symlink_to(source / "App.java")
+    elif problem == "missing_tool":
+        (jdk.parent.parent / "bin/mvn").unlink()
+    elif problem == "source_cache":
+        data["java_build"]["maven_repository"] = str(source / "repository")
+        (source / "repository").mkdir()
+    policy.write_text(json.dumps(data))
+    with EnterpriseEnvironment() as env:
+        if problem == "maven_config":
+            (env.root / ".mvn").mkdir()
+            (env.root / ".mvn/maven.config").write_text("-DskipTests")
+        elif problem == "missing_descriptor":
+            (env.root / "pom.xml").unlink()
+        assert env.execute({"command": "sterion-build maven test"})["returncode"] == 126
+    run.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        None,
+        [],
+        {},
+        {"java_home": "relative", "maven_repository": "/cache/repository"},
+        {"java_home": "/jdk", "maven_repository": "/cache/repository", "timeout_seconds": True},
+        {"java_home": "/jdk", "gradle_modules": "/cache/modules-2", "timeout_seconds": 901},
+    ],
+)
+def test_malformed_build_policy_denies_environment(managed, invalid):
+    _, policy, run = managed
+    data = json.loads(policy.read_text())
+    data["java_build"] = invalid
+    policy.write_text(json.dumps(data))
+    with pytest.raises(CommandPolicyError, match="Java build policy"):
+        EnterpriseEnvironment()
+    run.assert_not_called()
+
+
+def test_build_approval_and_timeout(java_managed, monkeypatch):
+    _, policy, run, _, _ = java_managed
+    data = json.loads(policy.read_text())
+    data["allow"].remove("sterion-build maven test")
+    data["approve"].append("sterion-build")
+    policy.write_text(json.dumps(data))
+    with EnterpriseEnvironment() as env:
+        approval = Mock(side_effect=[False, True])
+        monkeypatch.setattr(sandbox, "request_approval", approval)
+        assert env.execute({"command": "sterion-build maven test", "approved": True})["returncode"] == 126
+        run.assert_not_called()
+        run.side_effect = subprocess.TimeoutExpired("fake", 5)
+        result = env.execute({"command": "sterion-build maven test"}, timeout=5)
+        assert result["returncode"] == 126 and "timed out" in result["exception_info"]
+        assert run.call_args.kwargs["timeout"] == 5
+        assert not list(env.workspace.directory.glob("build-*"))
+
+
+def test_java_agent_corrects_build_failure_and_exports_only_draft(java_managed, monkeypatch):
+    import litellm
+
+    from sterion_agent.agents.default import DefaultAgent
+    from sterion_agent.models.litellm_textbased_model import LitellmTextbasedModel
+
+    source, _, run, _, _ = java_managed
+    model_policy = source.parent / "models.yaml"
+    model_policy.write_text("models: [{model_name: 'azure/example', api_base: 'https://example.openai.azure.com'}]")
+    monkeypatch.setenv("STERION_MODEL_POLICY_FILE", str(model_policy))
+    commands = [
+        'sterion-file {"operation":"replace","path":"App.java","old_text":"Original","new_text":"Broken"}',
+        "sterion-build maven test",
+        'sterion-file {"operation":"replace","path":"App.java","old_text":"Broken","new_text":"Fixed"}',
+        "sterion-build maven test",
+        "echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT",
+    ]
+    responses = [
+        litellm.ModelResponse(choices=[{"message": {"content": f"```sterion_bash_command\n{command}\n```"}}])
+        for command in commands
+    ]
+    transport = Mock(side_effect=responses)
+    monkeypatch.setattr(litellm, "completion", transport)
+
+    def build_result(argv, **kwargs):
+        if argv[-1] == "COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT":
+            return subprocess.CompletedProcess(argv, 0, stdout="COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT\nDone")
+        tree = Path(argv[argv.index("/workspace") - 1])
+        content = (tree / "App.java").read_text()
+        (tree / "out.class").write_bytes(b"\0artifact")
+        return subprocess.CompletedProcess(
+            argv, 1 if "Broken" in content else 0, stdout="Compilation error" if "Broken" in content else "Tests passed"
+        )
+
+    run.side_effect = build_result
+    env = EnterpriseEnvironment()
+    trajectory = source.parent / "java-run.json"
+    agent = DefaultAgent(
+        LitellmTextbasedModel(model_name="azure/example", cost_tracking="ignore_errors"),
+        env,
+        system_template="test",
+        instance_template="{{task}}",
+        context={"context_class": "full"},
+        output_path=trajectory,
+        step_limit=6,
+    )
+    result = agent.run("Fix the Java class")
+    assert result["exit_status"] == "Submitted"
+    patch = Path(result["workspace_patch"]).read_text()
+    assert "class Fixed" in patch and "class Broken" not in patch and "out.class" not in patch
+    assert (source / "App.java").read_text() == "class Original {}"
+    assert not env.root.exists()
+    assert "Compilation error" in trajectory.read_text() and "Tests passed" in trajectory.read_text()
+    assert "Compilation error" in str(transport.call_args_list[2].kwargs["messages"])
+    assert run.call_count == 3 and transport.call_count == 5
+
+
+def test_build_module_path_and_revoked_policy(java_managed, monkeypatch):
+    _, policy, run, _, _ = java_managed
+    data = json.loads(policy.read_text())
+    data["allow"].append("sterion-build detect services/orders")
+    data["approve"].append("sterion-build")
+    policy.write_text(json.dumps(data))
+    with EnterpriseEnvironment() as env:
+        project = env.root / "services/orders"
+        project.mkdir(parents=True)
+        (project / "pom.xml").write_text("<project/>")
+        assert "maven" in env.execute({"command": "sterion-build detect services/orders"})["output"]
+
+        def revoke(*args):
+            data["approve"].remove("sterion-build")
+            policy.write_text(json.dumps(data))
+            return True
+
+        monkeypatch.setattr(sandbox, "request_approval", revoke)
+        assert env.execute({"command": "sterion-build maven test services/orders"})["returncode"] == 126
+        run.assert_not_called()
+        data["allow"].append("sterion-build maven test services/orders")
+        policy.write_text(json.dumps(data))
+        assert env.execute({"command": "sterion-build maven test services/orders"})["returncode"] == 0
+        argv = run.call_args.args[0]
+        assert argv[argv.index("--chdir") + 1] == "/workspace/services/orders"

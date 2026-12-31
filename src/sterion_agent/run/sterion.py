@@ -112,8 +112,15 @@ def main(
 
     model = get_model(config=config.get("model", {}))
     env = get_environment(config.get("environment", {}), default_type="local")
-    agent = get_agent(model, env, config.get("agent", {}), default_type="interactive")
-    agent.run(run_task)
+    try:
+        agent = get_agent(model, env, config.get("agent", {}), default_type="interactive")
+        result = agent.run(run_task)
+        if enterprise_mode_enabled() and (patch := result.get("workspace_patch")):
+            console.print(f"Review patch (not applied): {patch}", markup=False)
+            console.print(f"Base commit: {result['workspace_base_commit']}", markup=False)
+    finally:
+        if enterprise_mode_enabled():
+            env.close()
     if (output_path := config.get("agent", {}).get("output_path")):
         console.print(f"Saved trajectory to [bold green]'{output_path}'[/bold green]")
     return agent

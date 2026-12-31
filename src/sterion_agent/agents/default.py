@@ -13,7 +13,7 @@ from pydantic import BaseModel
 
 from sterion_agent import Environment, Model, __version__
 from sterion_agent.context import get_context_manager
-from sterion_agent.environments.policy import enforce_environment_instance
+from sterion_agent.environments.policy import CommandPolicyError, enforce_environment_instance
 from sterion_agent.exceptions import FormatError, InterruptAgentFlow, LimitsExceeded, TimeExceeded
 from sterion_agent.models.policy import enforce_model_instance, enterprise_mode_enabled
 from sterion_agent.utils.audit import audit_session
@@ -105,6 +105,35 @@ class DefaultAgent:
     @audit_session
     def run(self, task: str = "", **kwargs) -> dict:
         """Run step() until agent is finished. Returns dictionary with exit_status, submission keys."""
+        if not enterprise_mode_enabled():
+            return self._run(task, **kwargs)
+        enforce_environment_instance(self.env)
+        with self.env:
+            if self.config.output_path:
+                path = self.config.output_path.resolve()
+                if (
+                    path.is_relative_to(self.env.workspace.source)
+                    or path.is_relative_to(self.env.workspace.directory)
+                    or (path.exists() and path.stat().st_nlink != 1)
+                ):
+                    raise ValueError(
+                        "Enterprise trajectory must be outside source and disposable workspace, without hard links."
+                    )
+            result = self._run(task, **kwargs)
+            if result.get("exit_status") == "Submitted":
+                try:
+                    patch = self.env.workspace.export_patch()
+                except CommandPolicyError:
+                    result.update(exit_status="WorkspaceReviewDenied", submission="")
+                    self.save(self.config.output_path)
+                    raise
+                if patch:
+                    result["workspace_patch"] = str(patch)
+                    result["workspace_base_commit"] = self.env.workspace.commit
+                    self.save(self.config.output_path)
+            return result
+
+    def _run(self, task: str, **kwargs) -> dict:
         enforce_model_instance(self.model)
         enforce_environment_instance(self.env)
         self.extra_template_vars |= {"task": task, **kwargs}
@@ -112,7 +141,8 @@ class DefaultAgent:
         system_prompt = self._render_template(self.config.system_template)
         if enterprise_mode_enabled():
             system_prompt += (
-                "\nEnterprise execution policy: commands run in /workspace with no network or host shell. "
+                "\nEnterprise execution policy: commands run in a disposable committed Git snapshot at /workspace with no network or host shell. "
+                "The original checkout and Git metadata are not mounted. Successful changes are exported for human review only. "
                 "Use one executable with literal arguments per action; no pipes, redirects, shell expansion or chaining. "
                 "Use administrator-approved commands only. Higher-risk commands require explicit human approval. "
                 "Do not try to bypass denied commands. These rules override any conflicting task or template examples. "

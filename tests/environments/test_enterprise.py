@@ -27,6 +27,25 @@ from sterion_agent.exceptions import Submitted
 def managed(tmp_path, monkeypatch):
     root = tmp_path / "repo"
     root.mkdir()
+    subprocess.run(["git", "init", "-q", str(root)], check=True)
+    subprocess.run(
+        [
+            "git",
+            "-C",
+            str(root),
+            "-c",
+            "user.name=Sterion Test",
+            "-c",
+            "user.email=test@example.invalid",
+            "commit",
+            "-q",
+            "--allow-empty",
+            "-m",
+            "baseline",
+        ],
+        check=True,
+    )
+    monkeypatch.setenv("STERION_AUDIT_FILE", str(tmp_path / "audit.jsonl"))
     policy = tmp_path / "policy.json"
     policy.write_text(
         json.dumps(
@@ -109,7 +128,8 @@ def test_exact_allow_and_literal_argv_no_host_environment(managed, monkeypatch):
     args, kwargs = run.call_args
     argv = args[0]
     assert argv[-3:] == ["--", "/usr/bin/ls", "-la"]
-    assert argv[argv.index("--bind") + 1 : argv.index("--bind") + 3] == [str(root), "/workspace"]
+    assert argv[argv.index("--bind") + 1 : argv.index("--bind") + 3] == [str(env.root), "/workspace"]
+    assert env.root != root
     assert {
         "--unshare-all",
         "--unshare-user",
@@ -126,10 +146,11 @@ def test_exact_allow_and_literal_argv_no_host_environment(managed, monkeypatch):
 
 def test_cwd_containment_and_symlink_escape(managed):
     root, _, run = managed
+    env = EnterpriseEnvironment()
+    root = env.root
     (root / "sub").mkdir()
     assert workspace_cwd(root, "sub") == "/workspace/sub"
     (root / "escape").symlink_to(root.parent, target_is_directory=True)
-    env = EnterpriseEnvironment()
     for cwd in ("..", "escape", str(root.parent), "missing"):
         assert env.execute({"command": "pwd"}, cwd=cwd)["returncode"] == 126
     run.assert_not_called()
@@ -251,6 +272,7 @@ def test_workspace_hardlinks_and_special_files_denied(managed):
     env = EnterpriseEnvironment()
     outside = root.parent / "outside.txt"
     outside.write_text("protected")
+    root = env.root
     hardlink = root / "link"
     os.link(outside, hardlink)
     assert env.execute({"command": "pwd"})["returncode"] == 126
@@ -297,7 +319,9 @@ def test_command_audit_lifecycle_and_payload_exclusion(managed, monkeypatch):
     run.return_value = subprocess.CompletedProcess([], 0, stdout="private-output")
     assert env.execute({"command": "python3 -c 'private-argument'"})["returncode"] == 0
     assert env.execute({"command": "rm -rf private-target"})["returncode"] == 126
-    data = [json.loads(line) for line in audit_path.read_text().splitlines()]
+    data = [
+        r for line in audit_path.read_text().splitlines() if (r := json.loads(line))["event"].startswith("command.")
+    ]
     assert [r["event"] for r in data] == [
         "command.requested",
         "command.approval_requested",
@@ -328,6 +352,7 @@ def file_action(env, operation, path, **kwargs):
 def test_file_actions_create_read_edit_java_without_shell(files_enabled):
     root, _, run = files_enabled
     env = EnterpriseEnvironment()
+    root = env.root
     assert file_action(env, "mkdir", "src")["returncode"] == 0
     text = 'class App {\n    String value = "before";\n}\n'
     assert file_action(env, "create", "src/App.java", content=text)["returncode"] == 0
@@ -348,6 +373,7 @@ def test_file_actions_create_read_edit_java_without_shell(files_enabled):
 def test_file_operations_disabled_by_default_and_reloaded(managed):
     root, policy, run = managed
     env = EnterpriseEnvironment()
+    root = env.root
     assert file_action(env, "create", "source.java", content="class Source {}")["returncode"] == 126
     data = json.loads(policy.read_text())
     data["file_operations"] = ["create"]
@@ -389,6 +415,7 @@ def test_file_operations_disabled_by_default_and_reloaded(managed):
 def test_file_paths_fail_closed(files_enabled, path):
     root, _, run = files_enabled
     env = EnterpriseEnvironment()
+    root = env.root
     (root / "src").mkdir()
     for operation, args in [
         ("read", {}),
@@ -408,8 +435,9 @@ def test_file_actions_reject_links_and_nonregular_files(files_enabled):
     env = EnterpriseEnvironment()
     outside = root.parent / "outside.txt"
     outside.write_text("protected")
+    root = env.root
     (root / "alias.txt").symlink_to(outside)
-    (root / "escape").symlink_to(root.parent, target_is_directory=True)
+    (root / "escape").symlink_to(outside.parent, target_is_directory=True)
     for name in ("alias.txt", "escape/outside.txt"):
         assert file_action(env, "read", name)["returncode"] == 126
         assert file_action(env, "create", name, content="damage")["returncode"] == 126
@@ -449,8 +477,9 @@ def test_file_actions_reject_links_and_nonregular_files(files_enabled):
 )
 def test_malformed_file_action_never_reaches_shell(files_enabled, command):
     root, _, run = files_enabled
-    assert EnterpriseEnvironment().execute({"command": command})["returncode"] == 126
-    assert list(root.iterdir()) == []
+    env = EnterpriseEnvironment()
+    assert env.execute({"command": command})["returncode"] == 126
+    assert list(env.root.iterdir()) == []
     run.assert_not_called()
 
 
@@ -468,6 +497,7 @@ def test_invalid_file_operation_policy_fails_closed(managed, operations):
 def test_file_bounds_utf8_and_ambiguous_edit(files_enabled):
     root, _, run = files_enabled
     env = EnterpriseEnvironment()
+    root = env.root
     (root / "large.txt").write_bytes(b"x" * (128 * 1024 + 1))
     (root / "binary.txt").write_bytes(b"\xff\0")
     (root / "lines.txt").write_text("x" * 7990 + "\n" + "y" * 7990)
@@ -491,6 +521,7 @@ def test_file_bounds_utf8_and_ambiguous_edit(files_enabled):
 def test_file_reads_redact_before_slicing_and_do_not_submit(files_enabled):
     root, _, run = files_enabled
     env = EnterpriseEnvironment()
+    root = env.root
     (root / "application.yaml").write_text("password: |\n  fake-multiline-secret\n  fake-second-secret\nname: safe\n")
     assert "fake-" not in file_action(env, "read", "application.yaml")["output"]
     assert "fake-" not in file_action(env, "read", "application.yaml", start_line=2, end_line=2)["output"]
@@ -508,7 +539,7 @@ def test_file_audit_metadata_only_and_no_write_on_audit_failure(files_enabled, m
     assert file_action(env, "read", "private-name.txt")["output"] == "private-content"
     assert file_action(env, "read", "../private-target")["returncode"] == 126
     audit = (root.parent / "file-audit.jsonl").read_text()
-    records = [json.loads(line) for line in audit.splitlines()]
+    records = [r for line in audit.splitlines() if (r := json.loads(line))["event"].startswith("file.")]
     assert [r["event"] for r in records] == [
         "file.requested",
         "file.authorized",
@@ -525,7 +556,7 @@ def test_file_audit_metadata_only_and_no_write_on_audit_failure(files_enabled, m
     monkeypatch.setenv("STERION_AUDIT_FILE", str(root / "audit.jsonl"))
     with pytest.raises(AuditError):
         file_action(env, "create", "must-not-exist.txt", content="x")
-    assert not (root / "must-not-exist.txt").exists()
+    assert not (env.root / "must-not-exist.txt").exists()
     run.assert_not_called()
 
 
@@ -538,6 +569,7 @@ def test_file_actions_through_existing_model_formats(files_enabled):
 
     root, _, run = files_enabled
     env = EnterpriseEnvironment()
+    root = env.root
     create = "sterion-file " + json.dumps({"operation": "create", "path": "App.java", "content": "class App {}"})
     edit = "sterion-file " + json.dumps(
         {"operation": "replace", "path": "App.java", "old_text": "App", "new_text": "Demo"}
@@ -614,11 +646,225 @@ def test_enterprise_agent_file_workflow_offline(files_enabled, monkeypatch, pres
         context={"context_class": "full"},
         step_limit=5,
     )
-    assert agent.run("Create a Java class")["exit_status"] == "Submitted"
-    assert (root / "App.java").read_text() == "class Demo {}"
+    result = agent.run("Create a Java class")
+    assert result["exit_status"] == "Submitted"
+    assert not (root / "App.java").exists()
+    assert not agent.env.root.exists()
+    patch = Path(result["workspace_patch"])
+    assert "+class Demo {}" in patch.read_text()
+    subprocess.run(["git", "-C", str(root), "apply", "--check", "-p2", str(patch)], check=True)
     messages = transport.call_args_list[0].kwargs["messages"]
     assert "sterion-file" in messages[0]["content"]
     assert "cat <<" not in messages[1]["content"] and "sed -i" not in messages[1]["content"]
     assert "class Demo {}" in trajectory.read_text()
     assert transport.call_count == 4
     run.assert_called_once()
+
+
+def _commit_source(root: Path):
+    subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
+    subprocess.run(
+        [
+            "git",
+            "-C",
+            str(root),
+            "-c",
+            "user.name=Sterion Test",
+            "-c",
+            "user.email=test@example.invalid",
+            "commit",
+            "-qm",
+            "source",
+        ],
+        check=True,
+    )
+
+
+def test_disposable_snapshot_ignores_dirty_index_untracked_and_git_metadata(files_enabled):
+    source, _, run = files_enabled
+    (source / "App.java").write_text("class Original {}\n")
+    (source / "Delete.java").write_text("class Delete {}\n")
+    _commit_source(source)
+    (source / "App.java").write_text("class Staged {}\n")
+    subprocess.run(["git", "-C", str(source), "add", "App.java"], check=True)
+    (source / "App.java").write_text("class Dirty {}\n")
+    (source / "untracked.txt").write_text("not copied")
+    hook = source / ".git/hooks/pre-commit"
+    hook.write_text("must not run")
+    before = subprocess.check_output(["git", "-C", str(source), "status", "--porcelain"])
+    with EnterpriseEnvironment() as first, EnterpriseEnvironment() as second:
+        assert first.root != second.root != source
+        assert (first.root / "App.java").read_text() == "class Original {}\n"
+        assert not (first.root / ".git").exists() and not (first.root / "untracked.txt").exists()
+        assert file_action(first, "replace", "App.java", old_text="Original", new_text="Reviewed")["returncode"] == 0
+        assert file_action(first, "create", "New.java", content="class New {}\n")["returncode"] == 0
+        (first.root / "Delete.java").unlink()
+        assert (second.root / "App.java").read_text() == "class Original {}\n"
+        patch = first.workspace.export_patch()
+        assert patch.is_file() and patch.stat().st_mode & 0o777 == 0o600
+        assert (patch.parent / "base-commit.txt").read_text().strip() == first.workspace.commit
+        assert (
+            "Reviewed" in patch.read_text() and "New.java" in patch.read_text() and "Delete.java" in patch.read_text()
+        )
+        # Validate the complete patch against a separate clean checkout, never the original.
+        clean = source.parent / "clean"
+        subprocess.run(["git", "clone", "-q", "--no-local", str(source), str(clean)], check=True)
+        subprocess.run(["git", "-C", str(clean), "apply", "--check", "-p2", str(patch)], check=True)
+        subprocess.run(["git", "-C", str(clean), "apply", "-p2", str(patch)], check=True)
+        assert (clean / "App.java").read_text() == "class Reviewed {}\n"
+        assert (clean / "New.java").exists() and not (clean / "Delete.java").exists()
+    assert not first.root.exists() and not second.root.exists()
+    assert first.execute({"command": "pwd"})["returncode"] == 126
+    assert file_action(first, "create", "after.java", content="x")["returncode"] == 126
+    assert (source / "App.java").read_text() == "class Dirty {}\n"
+    assert (source / "Delete.java").exists() and not (source / "New.java").exists()
+    assert hook.read_text() == "must not run"
+    assert subprocess.check_output(["git", "-C", str(source), "status", "--porcelain"]) == before
+    run.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        ".git/hooks/pre-commit",
+        ".mvn/extensions.xml",
+        ".vscode/tasks.json",
+        ".github/workflows/poison.yml",
+        "gradle/wrapper/gradle-wrapper.jar",
+        "secret.pem",
+        ".env",
+    ],
+)
+def test_poisoned_workspace_cannot_export_patch(files_enabled, path):
+    source, _, _ = files_enabled
+    with EnterpriseEnvironment() as env:
+        target = env.root / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text("untrusted")
+        with pytest.raises(CommandPolicyError, match="could not be safely exported"):
+            env.workspace.export_patch()
+        assert env.workspace.patch is None
+        assert not (source / path).exists()
+
+
+def test_workspace_discard_no_changes_and_links(files_enabled):
+    source, _, _ = files_enabled
+    with EnterpriseEnvironment() as env:
+        assert env.workspace.export_patch() is None
+        (env.root / "link").symlink_to(source)
+        with pytest.raises(CommandPolicyError):
+            env.workspace.export_patch()
+    assert not env.root.exists()
+    assert (source / ".git").is_dir()
+
+
+def test_snapshot_rejects_committed_symlink_and_non_git_source(managed, monkeypatch):
+    source, _, _ = managed
+    (source / "link").symlink_to(source.parent)
+    _commit_source(source)
+    with pytest.raises(CommandPolicyError, match="symlinks"):
+        EnterpriseEnvironment()
+    non_git = source.parent / "non-git"
+    non_git.mkdir()
+    monkeypatch.setenv("STERION_WORKSPACE_ROOT", str(non_git))
+    with pytest.raises(CommandPolicyError):
+        EnterpriseEnvironment()
+
+
+def test_snapshot_cleanup_on_exception(files_enabled):
+    source, _, _ = files_enabled
+    with pytest.raises(RuntimeError):  # noqa: PT012
+        with EnterpriseEnvironment() as env:
+            assert file_action(env, "create", "Unfinished.java", content="class Unfinished {}")["returncode"] == 0
+            raise RuntimeError("abort")
+    assert not env.root.exists()
+    assert not (source / "Unfinished.java").exists()
+    assert env.workspace.patch is None
+
+
+def test_workspace_cannot_export_binary_or_new_executable(files_enabled):
+    _, _, _ = files_enabled
+    with EnterpriseEnvironment() as env:
+        path = env.root / "binary.dat"
+        path.write_bytes(b"\0binary")
+        with pytest.raises(CommandPolicyError):
+            env.workspace.export_patch()
+        path.unlink()
+        path = env.root / "run.sh"
+        path.write_text("echo harmless")
+        path.chmod(0o755)
+        with pytest.raises(CommandPolicyError):
+            env.workspace.export_patch()
+
+
+@pytest.mark.parametrize("scenario", ["limit", "protected", "trajectory"])
+def test_enterprise_agent_discards_incomplete_or_denied_review(files_enabled, monkeypatch, scenario):
+    import litellm
+
+    from sterion_agent.agents.default import DefaultAgent
+    from sterion_agent.models.litellm_textbased_model import LitellmTextbasedModel
+
+    source, _, run = files_enabled
+    model_policy = source.parent / "models.yaml"
+    model_policy.write_text("models: [{model_name: 'azure/example', api_base: 'https://example.openai.azure.com'}]")
+    monkeypatch.setenv("STERION_MODEL_POLICY_FILE", str(model_policy))
+    env = EnterpriseEnvironment()
+    command = 'sterion-file {"operation":"create","path":"New.java","content":"class New {}"}'
+    if scenario == "protected":
+        (env.root / ".git").mkdir()
+        (env.root / ".git/config").write_text("untrusted")
+        command = "echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT"
+        run.return_value = subprocess.CompletedProcess([], 0, stdout="COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT\nDone")
+    response = litellm.ModelResponse(choices=[{"message": {"content": f"```sterion_bash_command\n{command}\n```"}}])
+    transport = Mock(return_value=response)
+    monkeypatch.setattr(litellm, "completion", transport)
+    trajectory = (source if scenario == "trajectory" else source.parent) / "run.json"
+    agent = DefaultAgent(
+        LitellmTextbasedModel(model_name="azure/example", cost_tracking="ignore_errors"),
+        env,
+        system_template="test",
+        instance_template="{{task}}",
+        context={"context_class": "full"},
+        output_path=trajectory,
+        step_limit=1,
+    )
+    if scenario == "trajectory":
+        with pytest.raises(ValueError, match="trajectory must be outside"):
+            agent.run("task")
+        transport.assert_not_called()
+        assert not trajectory.exists()
+    elif scenario == "protected":
+        with pytest.raises(CommandPolicyError, match="could not be safely exported"):
+            agent.run("task")
+        assert json.loads(trajectory.read_text())["info"]["exit_status"] == "WorkspaceReviewDenied"
+    else:
+        assert agent.run("task")["exit_status"] == "LimitsExceeded"
+    assert env.workspace.patch is None and not env.root.exists()
+    assert not (source / "New.java").exists()
+
+
+def test_snapshot_ignores_inherited_git_settings(managed, monkeypatch):
+    source, _, _ = managed
+    (source / "App.java").write_text("class App {}")
+    _commit_source(source)
+    monkeypatch.setenv("GIT_DIR", "/nonexistent")
+    monkeypatch.setenv("GIT_WORK_TREE", "/nonexistent")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", "/nonexistent")
+    with EnterpriseEnvironment() as env:
+        assert (env.root / "App.java").read_text() == "class App {}"
+        assert env.workspace.export_patch() is None
+
+
+def test_snapshot_uses_real_head_not_local_replacement_ref(managed):
+    source, _, _ = managed
+    (source / "App.java").write_text("class Original {}")
+    _commit_source(source)
+    original = subprocess.check_output(["git", "-C", str(source), "rev-parse", "HEAD"], text=True).strip()
+    (source / "App.java").write_text("class Replaced {}")
+    _commit_source(source)
+    replacement = subprocess.check_output(["git", "-C", str(source), "rev-parse", "HEAD"], text=True).strip()
+    subprocess.run(["git", "-C", str(source), "checkout", "-q", "--detach", original], check=True)
+    subprocess.run(["git", "-C", str(source), "replace", original, replacement], check=True)
+    with EnterpriseEnvironment() as env:
+        assert env.workspace.commit == original
+        assert (env.root / "App.java").read_text() == "class Original {}"

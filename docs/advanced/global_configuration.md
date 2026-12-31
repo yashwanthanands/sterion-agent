@@ -145,7 +145,7 @@ When `STERION_ENTERPRISE_MODE=true`, Sterion selects the dedicated `enterprise` 
 
 Enterprise execution requires Linux (or a compatible, administrator-approved WSL Linux environment) and `/usr/bin/bwrap` with support for user, PID and network namespaces and `--disable-userns`. If the sandbox cannot start, commands are not executed on the host. The model still runs outside the command sandbox under the [enterprise model and provider policy](#enterprise-model-and-provider-policy).
 
-Configure a dedicated repository working copy and administrator-managed command policy outside that working copy:
+Configure an approved Git source checkout and administrator-managed command policy outside that checkout:
 
 ```bash
 export STERION_ENTERPRISE_MODE=true
@@ -166,7 +166,7 @@ The policy is JSON, with two required command lists and an optional file-operati
 - `allow` authorizes only an exact command argument vector (quoting and argument spacing are normalized). `approve` lists executable names for explicit, one-time human approval of other invocations. Anything else is denied. Missing or malformed policies deny execution. Policies are reloaded at execution time.
 - Approval requires an interactive terminal and typing `APPROVE`. Agent-supplied approval flags, `--yolo`, existing action whitelists, and unattended runs cannot bypass this check. The ordinary interactive confirmation is replaced by the enterprise policy when enterprise mode is enabled.
 - Commands are a single executable with literal arguments, resolved under `/usr/bin`. Shell chaining, pipes, redirections, shell expansion, direct shell launch and direct invocation of blocked tools (including `sudo`, `rm`, `dd`, `mount`, and common network clients) are not supported. Use individual commands. A permitted interpreter or build tool can still execute repository code and modify or delete workspace files; approve such commands carefully. This is not a universal destructive-operation detector.
-- The approved repository is mounted writable at `/workspace`; system runtime directories are read-only, `/tmp` is ephemeral, and host home/config directories, credentials, and command network access are not forwarded. Nested mounts, special files and multiply linked files are rejected. Use a dedicated working copy without external hard links, credentials, or sensitive files. The working directory must resolve inside that copy. Existing configured environment variables are ignored in enterprise mode.
+- A fresh, disposable committed Git snapshot is mounted writable at `/workspace`; the original checkout and its Git metadata are never mounted. System runtime directories are read-only, `/tmp` is ephemeral, and host home/config directories, credentials, and command network access are not forwarded. Nested mounts, special files and multiply linked files are rejected. The working directory must resolve inside the disposable snapshot. Existing configured environment variables are ignored in enterprise mode.
 - The sandbox intentionally does not mount host user tool caches, arbitrary tool paths, secrets or the full `/etc`. Build tools and dependencies must already be available in the managed runtime; downloads are not supported in commands. Check tool compatibility and namespace enforcement on the target Linux host before production use.
 
 The administrator must control the environment variables, policy files, workspace and runtime software. The policy is not a defence against a user who can modify the Sterion process, its environment or kernel, or a concurrently modified host workspace. Do not mount sensitive data in the workspace. Resource quotas and enterprise audit logging are separate controls.
@@ -188,13 +188,64 @@ sterion-file {"operation":"replace","path":"src/main/java/App.java","old_text":"
 - Create never overwrites; replace requires exactly one non-empty matching fragment and publishes the updated file atomically, preserving ordinary permission bits. Parent directories must exist; mkdir creates one directory. No deletion, binary editing, permission changes or shell execution is provided.
 - Absolute paths, traversal, hidden paths (including Git/IDE metadata), symlinks, hard links, special files, nested mounts, common credential filenames and selected build-wrapper/config paths are denied. These are descriptor-relative host file operations, not commands running inside Bubblewrap.
 - File events contain operation identifiers and decisions, never paths or contents. The existing credential redactor applies to returned text and saved agent history. It is not complete DLP.
-- These restrictions apply to the file interface only. Other allowed commands may still change repository files, and repository source or build code can execute later. Use a disposable, non-sensitive workspace, avoid concurrent host modifications and review every diff before execution or merge. Workspace isolation and build runtime hardening remain separate phases.
+- These restrictions apply to the file interface only. Other allowed commands may still change repository files, and repository source or build code can execute later. Use a disposable, non-sensitive workspace, avoid concurrent host modifications and review every diff before execution or merge. Workspace isolation now protects the original checkout; build runtime hardening remains a separate phase.
+
+## Disposable Git workspace and review (Phase 2.6.3)
+
+Enterprise mode requires a Linux Git checkout with a valid committed HEAD and `/usr/bin/git`.
+Each enterprise environment creates an independent temporary snapshot of that commit. It is not a
+linked `git worktree`: linked worktrees share Git configuration, refs and object storage. The
+agent receives only committed regular file bytes and ordinary executable bits; untracked files,
+staged and unstaged changes, Git history, hooks and Git configuration are never copied.
+Git operations used to prepare the snapshot have a minimal environment, no network protocol,
+no optional locks, and do not run checkout filters or hooks. Committed secrets are still sensitive:
+use an approved repository without confidential material.
+
+- The source must be the checkout root. Snapshots reject symlinks, submodules and unsupported
+  paths, and are bounded to 10,000 files and 128 MiB of committed content.
+- The baseline is kept outside the mounted workspace. The sandbox sees only the disposable
+  working copy. The agent cannot run repository-local Git commands because no Git metadata
+  is mounted; `cwd` must be relative to the snapshot.
+- Successful agent completion exports a **private review patch** and a `base-commit.txt` file
+  to a uniquely named `workspace-review-*` directory in the global configuration directory.
+  The CLI prints the patch location and base commit; the trajectory records these identifiers.
+  No patch is written if there are no changes. Failed, interrupted or denied runs are discarded.
+- Review export rejects changes to protected paths (e.g. Git metadata, hidden directories,
+  credential names and selected build wrappers), symlinks, hard links, special files, binary/non-UTF-8
+  changes and new executable mode bits. It includes ordinary text additions, modifications and
+  deletions, including untracked files generated inside the snapshot. Clean up unwanted build
+  outputs before submission. Patches may contain confidential source text; do not share them
+  without review.
+- The environment is single-use. Agent runs clean it up on completion or exception; library
+  callers performing direct operations must use `with EnterpriseEnvironment(...) as env:`
+  or call `env.close()`. Forced process termination can leave a private temporary directory;
+  remove stale `/tmp/sterion-session-*` directories only after confirming they are inactive.
+- Trajectory output must be outside the source checkout and temporary session directory.
+
+**Sterion never applies a patch, changes the original branch, stages or commits source files.**
+An authorized developer must inspect the complete patch and verify that the original HEAD matches
+`base-commit.txt`, and that the target checkout is clean before testing applicability locally:
+
+```bash
+git status --short
+git rev-parse HEAD
+git apply --check -p2 /absolute/path/to/changes.patch
+```
+
+Only after reviewing the entire patch and confirming the target state, the developer may manually
+run `git apply -p2 /absolute/path/to/changes.patch` and inspect `git diff`. The extra prefix
+stripping is required because patches compare the isolated baseline and working directories.
+Review does not guarantee generated code is safe to build or run.
+
+This isolation assumes the administrator controls the source, process and runtime; it does not
+defend against a hostile concurrent host process or compromised Git/kernel. Live namespace
+enforcement and resource limits are separate controls.
 
 ## Enterprise audit logging
 
 Enterprise mode writes metadata-only JSON Lines audit events to `audit.jsonl` in the global configuration directory. Set `STERION_AUDIT_FILE` to an absolute path to use a separate administrator-managed destination. The parent directory must already exist. On POSIX the file must be owned by the executing user with private permissions (0600 on creation); symlinks, hard links and audit files inside the workspace or at policy/configuration paths are rejected. If the audit sink is unavailable, new model requests and commands fail closed.
 
-Each event includes a schema version, UTC timestamp, session ID, correlation ID, and event name. Agent runs create unique sessions; standalone library calls use a process session. Model attempts record the approved model/provider and available token counts, and command events record authorization, approval decisions, completion status and return codes. File events record operation names and decisions without paths or content. Provider and environment policy denials are recorded. Correlation IDs connect the start and outcome of each operation. Logs exclude prompts, responses, raw command arguments, command output, credentials, endpoints and exception messages. Existing credential redaction applies to the remaining metadata.
+Each event includes a schema version, UTC timestamp, session ID, correlation ID, and event name. Agent runs create unique sessions; standalone library calls use a process session. Model attempts record the approved model/provider and available token counts, and command events record authorization, approval decisions, completion status and return codes. File events record operation names and decisions without paths or content. Workspace events record creation, base commit, review outcome/change count and cleanup without file paths or content. Provider and environment policy denials are recorded. Correlation IDs connect the start and outcome of each operation. Logs exclude prompts, responses, raw command arguments, command output, credentials, endpoints and exception messages. Existing credential redaction applies to the remaining metadata.
 
 The local file is append-only from Sterion's perspective, not tamper-proof or centrally managed. Forward it to an administrator-controlled SIEM collector with appropriate access controls, retention and rotation. A failed outcome write after a provider or command has already run cannot undo that action. These events are not a replacement for provider billing or host security logs.
 

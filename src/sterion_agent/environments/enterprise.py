@@ -20,6 +20,7 @@ from sterion_agent.environments.policy import (
     workspace_cwd,
     workspace_root,
 )
+from sterion_agent.environments.workspace import DisposableWorkspace
 from sterion_agent.utils.audit import audit_event, correlation_id
 from sterion_agent.utils.security import redact
 
@@ -36,12 +37,27 @@ class EnterpriseEnvironmentConfig(BaseModel):
 class EnterpriseEnvironment:
     def __init__(self, **kwargs):
         self.config = EnterpriseEnvironmentConfig(**kwargs)
-        self.root = workspace_root()
-        workspace_cwd(self.root, self.config.cwd)
+        source = workspace_root()
         load_command_policy()
         if platform.system() != "Linux" or not _BWRAP.is_file():
             raise CommandPolicyError("Enterprise execution requires Linux and /usr/bin/bwrap; no host fallback.")
-        validate_workspace_mount(self.root)
+        self.workspace = DisposableWorkspace(source)
+        self.root = self.workspace.root
+        try:
+            workspace_cwd(self.root, self.config.cwd)
+        except BaseException:
+            self.workspace.close()
+            raise
+
+    def close(self):
+        self.workspace.close()
+
+    def __enter__(self):
+        self.workspace.validate()
+        return self
+
+    def __exit__(self, *args):
+        self.close()
 
     def _sandbox_argv(self, argv: tuple[str, ...], cwd: str) -> list[str]:
         cmd = [
@@ -89,12 +105,11 @@ class EnterpriseEnvironment:
     def execute(self, action: dict, cwd: str = "", *, timeout: int | None = None) -> dict[str, Any]:
         command = action.get("command", "") if isinstance(action, dict) else ""
         if isinstance(command, str) and command.startswith(FILE_PREFIX):
-            return execute_file_action(self.root, command)
+            return execute_file_action(self.root, command, validate=self.workspace.validate)
         correlation = correlation_id()
         audit_event("command.requested", correlation=correlation)
         try:
-            if workspace_root() != self.root:
-                raise CommandPolicyError("Approved workspace changed; restart enterprise execution.")
+            self.workspace.validate()
             target = workspace_cwd(self.root, cwd or self.config.cwd)
             argv = parse_command(command)
             if command_decision(argv) == "approve":
@@ -106,7 +121,8 @@ class EnterpriseEnvironment:
                 if not approved:
                     raise CommandPolicyError("Command requires explicit interactive approval; not executed.")
                 # Revalidate after a potentially long wait for the human decision.
-                if workspace_root() != self.root or workspace_cwd(self.root, cwd or self.config.cwd) != target:
+                self.workspace.validate()
+                if workspace_cwd(self.root, cwd or self.config.cwd) != target:
                     raise CommandPolicyError("Approved workspace changed; command not executed.")
                 command_decision(argv)
             validate_workspace_mount(self.root)

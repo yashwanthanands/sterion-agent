@@ -3,6 +3,7 @@
 import json
 import os
 import stat
+from collections.abc import Callable
 from contextlib import contextmanager
 from pathlib import Path
 from uuid import uuid4
@@ -13,7 +14,6 @@ from sterion_agent.environments.policy import (
     _unique_keys,
     file_operation_allowed,
     validate_workspace_mount,
-    workspace_root,
 )
 from sterion_agent.utils.audit import audit_event, correlation_id
 from sterion_agent.utils.security import is_sensitive_name, redact
@@ -185,14 +185,13 @@ def _apply(root: Path, data: dict) -> str:
         return result
 
 
-def execute_file_action(root: Path, command: str) -> dict:
+def execute_file_action(root: Path, command: str, *, validate: Callable[[], None]) -> dict:
     correlation = correlation_id()
     audit_event("file.requested", correlation=correlation)
     try:
         data = _parse(command)
         operation = data["operation"]
-        if workspace_root() != root:
-            raise CommandPolicyError("Approved workspace changed; restart enterprise execution.")
+        validate()
         file_operation_allowed(operation)
         validate_workspace_mount(root)
         audit_event("file.authorized", correlation=correlation, operation=operation)

@@ -13,10 +13,12 @@ from sterion_agent.models.policy import enterprise_mode_enabled
 from sterion_agent.utils.audit import audit_denials
 from sterion_agent.utils.security import redact
 
+FILE_OPERATIONS = frozenset({"read", "create", "replace", "mkdir"})
 ENTERPRISE_CLASS = "sterion_agent.environments.enterprise.EnterpriseEnvironment"
 _EXECUTABLE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.+-]*\Z")
 _BLOCKED = frozenset(
     {
+        "sterion-file",
         "sh",
         "bash",
         "dash",
@@ -177,14 +179,14 @@ def workspace_cwd(root: Path, cwd: str) -> str:
     return str(Path("/workspace") / path.relative_to(root))
 
 
-def load_command_policy() -> tuple[set[tuple[str, ...]], set[str]]:
+def _load_policy() -> tuple[set[tuple[str, ...]], set[str], set[str]]:
     try:
         data = json.loads(_policy_path().read_text(encoding="utf-8"), object_pairs_hook=_unique_keys)
     except (OSError, UnicodeError, json.JSONDecodeError):
         raise CommandPolicyError("Enterprise command policy could not be loaded.") from None
     if (
         not isinstance(data, dict)
-        or set(data) != {"allow", "approve"}
+        or not {"allow", "approve"} <= set(data) <= {"allow", "approve", "file_operations"}
         or any(not isinstance(data[k], list) for k in data)
     ):
         raise CommandPolicyError("Invalid enterprise command policy structure.")
@@ -194,7 +196,20 @@ def load_command_policy() -> tuple[set[tuple[str, ...]], set[str]]:
         if not isinstance(executable, str) or parse_command(executable) != (executable,):
             raise CommandPolicyError("Invalid command approval executable.")
         approval.add(executable)
+    operations = data.get("file_operations", [])
+    if any(not isinstance(op, str) or op not in FILE_OPERATIONS for op in operations):
+        raise CommandPolicyError("Invalid enterprise file operation.")
+    return allowed, approval, set(operations)
+
+
+def load_command_policy() -> tuple[set[tuple[str, ...]], set[str]]:
+    allowed, approval, _ = _load_policy()
     return allowed, approval
+
+
+def file_operation_allowed(operation: str) -> None:
+    if operation not in _load_policy()[2]:
+        raise CommandPolicyError("File operation is not approved by the enterprise policy.")
 
 
 def command_decision(argv: tuple[str, ...]) -> str:

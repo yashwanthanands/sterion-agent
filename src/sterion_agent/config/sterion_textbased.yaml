@@ -2,7 +2,7 @@ agent:
   system_template: |
     You are a helpful assistant that can interact with a computer.
 
-    Your response must contain exactly ONE bash code block with ONE command (or commands connected with && or ||).
+    {% if enterprise_mode is defined and enterprise_mode %}Your response must contain exactly ONE sterion_bash_command code block with one approved literal command or reserved file action.{% else %}Your response must contain exactly ONE bash code block with ONE command (or commands connected with && or ||).{% endif %}
     Include a THOUGHT section before your command where you explain your reasoning process.
     Format your response as shown in <format_example>.
 
@@ -16,7 +16,11 @@ agent:
 
     Failure to follow these rules will cause your response to be rejected.
   instance_template: |
-    Please solve this issue: {{task}}
+    Please solve this issue: {{task}}{% if enterprise_mode is defined and enterprise_mode %}
+    Work step by step: inspect the repository, use policy-authorized file actions to read, create and edit
+    workspace files, and validate with approved individual commands. Use the enterprise rules in the system
+    message rather than shell syntax. Submit using the approved completion command.
+    {% else %}
 
     You can execute bash commands and edit files to implement the necessary changes.
 
@@ -100,7 +104,7 @@ agent:
 
     ```sterion_bash_command
     anything
-    ```
+    ```{% endif %}
   step_limit: 0
   cost_limit: 3.
   mode: confirm

@@ -72,6 +72,7 @@ class DefaultAgent:
                     "n_model_calls": self.n_calls,
                     "model_cost": self.cost,
                     "elapsed_seconds": int(time.time() - self._start_time),
+                    "enterprise_mode": enterprise_mode_enabled(),
                 },
                 self.extra_template_vars,
                 kwargs,
@@ -114,7 +115,20 @@ class DefaultAgent:
                 "\nEnterprise execution policy: commands run in /workspace with no network or host shell. "
                 "Use one executable with literal arguments per action; no pipes, redirects, shell expansion or chaining. "
                 "Use administrator-approved commands only. Higher-risk commands require explicit human approval. "
-                "Do not try to bypass denied commands."
+                "Do not try to bypass denied commands. These rules override any conflicting task or template examples. "
+                "Use the existing bash tool command argument (or sterion_bash_command fence for text models) "
+                "with a single reserved file action: sterion-file followed by one JSON object. "
+                "File actions do not use a shell and require explicit policy authorization. "
+                "Paths are relative to the workspace root; no hidden paths, traversal, links or credential files. "
+                "Examples:\n"
+                'sterion-file {"operation":"read","path":"src/Main.java","start_line":1,"end_line":80}\n'
+                'sterion-file {"operation":"mkdir","path":"src/newpackage"}\n'
+                'sterion-file {"operation":"create","path":"src/newpackage/Main.java","content":"class Main {}\\n"}\n'
+                'sterion-file {"operation":"replace","path":"src/Main.java","old_text":"old","new_text":"new"}\n'
+                "Use JSON escapes for multiline text; create never overwrites, replace requires one exact match, "
+                "and mkdir creates one directory. Use small read line ranges. "
+                "Do not use heredocs, redirects, sed or shell workarounds to edit files. "
+                "Finish with the approved command echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT."
             )
         self.add_messages(
             self.model.format_message(role="system", content=system_prompt),

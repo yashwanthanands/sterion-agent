@@ -8,6 +8,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from sterion_agent.environments.files import FILE_PREFIX, execute_file_action
 from sterion_agent.environments.local import LocalEnvironment
 from sterion_agent.environments.policy import (
     CommandPolicyError,
@@ -86,13 +87,16 @@ class EnterpriseEnvironment:
         ]
 
     def execute(self, action: dict, cwd: str = "", *, timeout: int | None = None) -> dict[str, Any]:
+        command = action.get("command", "") if isinstance(action, dict) else ""
+        if isinstance(command, str) and command.startswith(FILE_PREFIX):
+            return execute_file_action(self.root, command)
         correlation = correlation_id()
         audit_event("command.requested", correlation=correlation)
         try:
             if workspace_root() != self.root:
                 raise CommandPolicyError("Approved workspace changed; restart enterprise execution.")
             target = workspace_cwd(self.root, cwd or self.config.cwd)
-            argv = parse_command(action.get("command", "") if isinstance(action, dict) else "")
+            argv = parse_command(command)
             if command_decision(argv) == "approve":
                 audit_event("command.approval_requested", correlation=correlation, executable=argv[0])
                 approved = request_approval(argv, target)

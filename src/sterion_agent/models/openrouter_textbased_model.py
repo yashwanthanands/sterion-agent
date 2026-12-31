@@ -12,7 +12,7 @@ from sterion_agent.models.openrouter_model import (
 )
 from sterion_agent.models.policy import deny_unmanaged_adapter
 from sterion_agent.models.utils.actions_text import format_observation_messages, parse_regex_actions
-from sterion_agent.utils.security import register_secrets
+from sterion_agent.utils.security import redact_model_payload, register_secrets
 
 logger = logging.getLogger("sterion.openrouter_textbased_model")
 
@@ -49,7 +49,9 @@ class OpenRouterTextbasedModel(OpenRouterModel):
         }
 
         try:
-            response = requests.post(self._api_url, headers=headers, data=json.dumps(payload), timeout=60)
+            response = requests.post(
+                self._api_url, headers=headers, data=json.dumps(redact_model_payload(payload)), timeout=60
+            )
             response.raise_for_status()
             return response.json()
         except requests.exceptions.HTTPError as e:

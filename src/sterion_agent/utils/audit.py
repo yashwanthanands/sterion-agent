@@ -10,7 +10,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from sterion_agent import global_config_dir
-from sterion_agent.utils.security import redact
+from sterion_agent.utils.security import redact, redact_model_payload
 
 _SESSION = ContextVar("sterion_audit_session", default=None)
 _PROCESS_SESSION = uuid4().hex
@@ -132,6 +132,7 @@ def usage_metadata(response) -> dict[str, int]:
 
 
 def audited_model_call(transport, *, model: str, **kwargs):
+    kwargs = redact_model_payload(kwargs)
     if not enterprise_audit_enabled():
         return transport(model=model, **kwargs)
     from sterion_agent.models.budget import governed_model_call

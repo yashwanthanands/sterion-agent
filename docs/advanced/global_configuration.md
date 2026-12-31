@@ -55,11 +55,13 @@ export KEY="value"
 setx KEY "value"
 ```
 
-## Credential handling (Phase 2.1)
+## Credential handling (Phases 2.1 and 2.6.1)
 
 Credential prompts are masked. Prefer `sterion-extra config set AZURE_OPENAI_API_KEY` (without a value argument) or an approved secret injection mechanism; never put real keys in CLI arguments, shell history, source control, prompts, or configuration shared with others.
 
 Sterion filters recognised credential names (API keys, passwords, tokens, authorization headers, and related secrets) and known credential values from its command environment, logs and trajectories. Provider credentials remain available to model adapters in the parent process. Explicit credential variables in `environment.env` and `environment.forward_env` are also filtered. Commands that rely on such variables will need an approved alternative.
+
+Phase 2.6.1 also masks common Spring Boot YAML and Java properties passwords (including multiline values), Maven XML credentials, JDBC user/password URLs, connection-string passwords, PEM private keys and common URL/Base64 encodings of known credential values. Built-in provider adapters redact prompt-bearing request fields before sending them, without rewriting provider authentication or routing parameters. Environment-variable references without literal defaults are preserved where recognised.
 
 These safeguards are best-effort, not a security boundary: `.env` files still contain plaintext settings, credentials may exist in files or process memory, and local commands run with your privileges. Encoded or unknown secrets, third-party provider/SDK logs, custom execution adapters, deployment-defined secrets and existing output files are not guaranteed to be protected. Never run against sensitive customer data until approved isolation, credential storage and provider policies are in place. Review and sanitise artifacts before sharing.
 

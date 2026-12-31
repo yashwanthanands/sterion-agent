@@ -20,7 +20,7 @@ from sterion_agent.models.utils.anthropic_utils import _reorder_anthropic_thinki
 from sterion_agent.models.utils.cache_control import set_cache_control
 from sterion_agent.models.utils.openai_multimodal import expand_multimodal_content
 from sterion_agent.models.utils.retry import retry
-from sterion_agent.utils.security import register_secrets
+from sterion_agent.utils.security import redact_model_payload, register_secrets
 
 logger = logging.getLogger("sterion.portkey_model")
 
@@ -107,9 +107,8 @@ class PortkeyModel:
         deny_unmanaged_adapter()
         return self.client.chat.completions.create(
             model=self.config.model_name,
-            messages=messages,
+            **redact_model_payload({"messages": messages, **(self.config.model_kwargs | kwargs)}),
             tools=[BASH_TOOL],
-            **(self.config.model_kwargs | kwargs),
         )
 
     def _prepare_messages_for_api(self, messages: list[dict]) -> list[dict]:

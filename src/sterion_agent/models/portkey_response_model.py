@@ -19,7 +19,7 @@ from sterion_agent.models.utils.actions_toolcall_response import (
     parse_toolcall_actions_response,
 )
 from sterion_agent.models.utils.retry import retry
-from sterion_agent.utils.security import register_secrets
+from sterion_agent.utils.security import redact_model_payload, register_secrets
 
 logger = logging.getLogger("sterion.portkey_response_model")
 
@@ -108,9 +108,8 @@ class PortkeyResponseAPIModel:
         deny_unmanaged_adapter()
         return self.client.responses.create(
             model=self.config.model_name,
-            input=messages,
+            **redact_model_payload({"input": messages, **(self.config.model_kwargs | kwargs)}),
             tools=[BASH_TOOL_RESPONSE_API],
-            **(self.config.model_kwargs | kwargs),
         )
 
     def _prepare_messages_for_api(self, messages: list[dict]) -> list[dict]:

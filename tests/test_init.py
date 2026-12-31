@@ -7,6 +7,7 @@ import sys
 
 import pytest
 
+from sterion_agent import __version__
 from sterion_agent.run.utilities import config
 
 
@@ -57,7 +58,7 @@ def test_cli_banner_respects_silent_startup(tmp_path, command):
     )
     assert normal.returncode == silent.returncode == 0
     assert normal.stdout.count("S T E R I O N") == 1
-    assert "0.2.0" in normal.stdout
+    assert __version__ in normal.stdout
     assert "S T E R I O N" not in silent.stdout
     assert "Global cost/call limit" not in normal.stdout + silent.stdout
     assert "Legacy mini-SWE-agent configuration" not in normal.stderr + silent.stderr

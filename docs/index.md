@@ -1,6 +1,6 @@
 # Sterion
 
-Enterprise AI Coding Agent (0.2.0)
+Enterprise AI Coding Agent (0.2.1)
 
 Sterion provides a local CLI, a modular agent loop, configurable language model providers, execution environments, and trajectory inspection.
 

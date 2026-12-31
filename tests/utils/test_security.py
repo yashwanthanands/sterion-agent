@@ -214,3 +214,104 @@ def test_embedded_assignment_in_error_message_is_redacted():
 def test_source_code_credential_references_are_not_rewritten():
     code = 'token = tokens[index]\npassword = os.getenv("APP_PASSWORD")\nmax_tokens=100'
     assert redact(code) == code
+
+
+@pytest.mark.parametrize(
+    ("content", "secret"),
+    [
+        ("spring:\n  datasource:\n    password: fake-Spring!credential", "fake-Spring!credential"),
+        ("client-secret: fake-client[secret]suffix", "fake-client[secret]suffix"),
+        ("DB_PASS=fake-db-password", "fake-db-password"),
+        ("spring.datasource.password = fake-property credential!", "fake-property credential!"),
+        ("Server=localhost;Password=fake-connection!;Database=app", "fake-connection!"),
+        ("Server=localhost;Password={fake;brace!password};Database=app", "fake;brace!password"),
+        ("jdbc:postgresql://app:fake-jdbc-password@localhost/db", "fake-jdbc-password"),
+        ("jdbc:oracle:thin:app/fake-oracle-password@localhost", "fake-oracle-password"),
+        ("jdbc:sqlserver://localhost;password=fake-sql-password;databaseName=test", "fake-sql-password"),
+        ("<settings><server><password>fake-maven-password</password></server></settings>", "fake-maven-password"),
+        ("-----BEGIN RSA PRIVATE KEY-----\nfake-pem-material\n-----END RSA PRIVATE KEY-----", "fake-pem-material"),
+        ("password: ${DB_PASSWORD:fake-default-password}", "fake-default-password"),
+        ("password: |\n  fake-multiline-first\n  fake-multiline-second\nnext: value", "fake-multiline-first"),
+        (
+            "spring.datasource.password=fake-property-first\\\n  fake-property-second\nnext=value",
+            "fake-property-second",
+        ),
+        ("azure.storage.account-key: fake-storage-key", "fake-storage-key"),
+        ('{"password": "fake-json-password", "ordinary": 1}', "fake-json-password"),
+    ],
+)
+def test_enterprise_credential_formats(content, secret):
+    result = redact(content)
+    assert secret not in result and REDACTED in result
+    assert result == redact(result)
+    assert secret in content
+
+
+def test_multiline_redaction_retains_independent_configuration():
+    value = "password: >-\n  fake-first\n  fake-second\nnext: ordinary\n"
+    assert redact(value) == "password: [REDACTED]\nnext: ordinary\n"
+    assert (
+        redact('spring.datasource.password: ${DB_PASSWORD}\npassword = System.getenv("DB_PASSWORD")')
+        == 'spring.datasource.password: ${DB_PASSWORD}\npassword = System.getenv("DB_PASSWORD")'
+    )
+    assert redact("client-secret: fake[abc]remaining") == "client-secret: [REDACTED]"
+
+
+def test_encoded_known_credentials_and_child_aliases(monkeypatch):
+    import base64
+    from urllib.parse import quote
+
+    secret = "fake/known+credential!"
+    monkeypatch.setenv("DB_PASS", secret)
+    encoded = base64.b64encode(secret.encode()).decode()
+    encoded_url = quote(secret, safe="")
+    assert redact(f"{encoded} {encoded_url}") == f"{REDACTED} {REDACTED}"
+    assert safe_command_env({"NORMAL_ALIAS": encoded, "NORMAL": "ordinary"}) == {"NORMAL": "ordinary"}
+
+
+def test_json_tool_arguments_stay_valid_and_redacted():
+    arg = json.dumps({"command": "password: fake-tool-password\nnext: value"})
+    result = redact({"arguments": arg})
+    assert json.loads(result["arguments"]) == {"command": "password: [REDACTED]\nnext: value"}
+    assert result == redact(result)
+
+
+def test_spring_credentials_redacted_in_trajectory(tmp_path):
+    agent = DefaultAgent(
+        model=DeterministicModel(outputs=[]),
+        env=LocalEnvironment(),
+        system_template="system",
+        instance_template="{{ task }}",
+    )
+    original = {"role": "user", "content": "password: fake-trajectory-password\nclient-secret: fake-trajectory-client"}
+    agent.add_messages(original)
+    path = tmp_path / "trajectory.json"
+    agent.save(path)
+    assert "fake-trajectory" not in path.read_text()
+    assert "fake-trajectory" not in json.dumps(agent.messages)
+    assert "fake-trajectory-password" in original["content"]
+
+
+def test_shell_pwd_is_not_treated_as_a_credential(monkeypatch):
+    monkeypatch.setenv("PWD", "/synthetic/project/working-directory")
+    env = {"PWD": "/synthetic/project/working-directory", "PROJECT": "/synthetic/project/working-directory/src"}
+    assert safe_command_env(env) == env
+    assert redact(env["PROJECT"]) == env["PROJECT"]
+    assert "fake-secret" not in redact("Server=localhost;PWD=fake-secret;Database=test")
+
+
+def test_inline_yaml_and_basic_authorization():
+    value = "spring: {password: fake password with spaces, user: ordinary}"
+    result = redact(value)
+    assert "fake password with spaces" not in result
+    assert "user: ordinary" in result
+    assert result == redact(result)
+    value = "Request failed: Authorization: Basic ZmFrZTpwYXNzd29yZA=="
+    result = redact(value)
+    assert "ZmFrZTpwYXNzd29yZA==" not in result
+    assert result == redact(result)
+
+
+def test_yaml_list_block_retains_sibling():
+    value = "- password: |\n    fake-list-secret\n  username: ordinary\n"
+    assert redact(value) == "- password: [REDACTED]\n  username: ordinary\n"

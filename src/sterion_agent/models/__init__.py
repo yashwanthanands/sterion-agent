@@ -8,7 +8,7 @@ import os
 import threading
 
 from sterion_agent import Model
-from sterion_agent.models.policy import enforce_adapter, enforce_request
+from sterion_agent.models.policy import enforce_adapter, enforce_request, gateway_required
 from sterion_agent.utils.security import register_secrets
 
 
@@ -57,7 +57,8 @@ def get_model(input_model_name: str | None = None, config: dict | None = None) -
     model_class = get_model_class(resolved_model_name, adapter)
 
     if (
-        any(s in resolved_model_name.lower() for s in ["anthropic", "sonnet", "opus", "claude"])
+        not gateway_required()
+        and any(s in resolved_model_name.lower() for s in ["anthropic", "sonnet", "opus", "claude"])
         and "set_cache_control" not in config
     ):
         # Select cache control for Anthropic models by default
@@ -80,6 +81,7 @@ def get_model_name(input_model_name: str | None = None, config: dict | None = No
 
 
 _MODEL_CLASS_MAPPING = {
+    "gateway": "sterion_agent.models.gateway_model.GatewayModel",
     "litellm": "sterion_agent.models.litellm_model.LitellmModel",
     "litellm_textbased": "sterion_agent.models.litellm_textbased_model.LitellmTextbasedModel",
     "litellm_response": "sterion_agent.models.litellm_response_model.LitellmResponseModel",
@@ -102,6 +104,8 @@ def get_model_class(model_name: str, model_class: str = "") -> type:
     Otherwise, the model_name is used to select the best model class.
     """
     enforce_adapter(model_class)
+    if gateway_required() and not model_class:
+        model_class = "gateway"
     if model_class:
         full_path = _MODEL_CLASS_MAPPING.get(model_class, model_class)
         try:

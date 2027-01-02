@@ -132,6 +132,10 @@ def usage_metadata(response) -> dict[str, int]:
 
 
 def audited_model_call(transport, *, model: str, **kwargs):
+    from sterion_agent.models.policy import ModelPolicyError, gateway_required
+
+    if gateway_required():
+        raise ModelPolicyError("Direct provider calls are disabled in gateway mode.")
     kwargs = redact_model_payload(kwargs)
     if not enterprise_audit_enabled():
         return transport(model=model, **kwargs)

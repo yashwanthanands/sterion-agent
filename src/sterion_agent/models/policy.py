@@ -1,6 +1,7 @@
 """Opt-in, fail-closed model selection and endpoint policy."""
 
 import os
+import re
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -51,8 +52,28 @@ def enterprise_mode_enabled() -> bool:
     raise ModelPolicyError("Invalid STERION_ENTERPRISE_MODE setting.")
 
 
+def gateway_required() -> bool:
+    value = os.getenv("STERION_GATEWAY_REQUIRED", "").strip().lower()
+    if value in {"", "0", "false", "no", "off"}:
+        return False
+    if value in {"1", "true", "yes", "on"}:
+        return True
+    raise ModelPolicyError("Invalid STERION_GATEWAY_REQUIRED setting.")
+
+
 @audit_denials(ModelPolicyError, "model")
 def enforce_adapter(adapter: str) -> None:
+    gateway_adapter = "sterion_agent.models.gateway_model.GatewayModel"
+    if gateway_required():
+        if (
+            not enterprise_mode_enabled()
+            or not isinstance(adapter, str)
+            or adapter not in {"", "gateway", gateway_adapter}
+        ):
+            raise ModelPolicyError("Gateway mode requires enterprise mode and the gateway adapter.")
+        return
+    if isinstance(adapter, str) and adapter in {"gateway", gateway_adapter}:
+        raise ModelPolicyError("Gateway adapter requires STERION_GATEWAY_REQUIRED.")
     if enterprise_mode_enabled() and (
         not isinstance(adapter, str) or adapter not in {"", *_ALLOWED_ADAPTERS, *_ALLOWED_ADAPTERS.values()}
     ):
@@ -142,6 +163,20 @@ def _load_policy() -> dict[str, str]:
 @audit_denials(ModelPolicyError, "model")
 def enforce_request(model_name: str, kwargs: dict) -> dict:
     """Return request kwargs bound to the approved endpoint; never return credentials in errors."""
+    if gateway_required():
+        if (
+            not enterprise_mode_enabled()
+            or not isinstance(model_name, str)
+            or not re.fullmatch(r"gateway/[A-Za-z0-9][A-Za-z0-9_.-]{0,79}", model_name)
+        ):
+            raise ModelPolicyError("Only gateway model aliases are permitted in gateway mode.")
+        if (
+            not isinstance(kwargs, dict)
+            or set(kwargs) - {"drop_params"}
+            or ("drop_params" in kwargs and type(kwargs["drop_params"]) is not bool)
+        ):
+            raise ModelPolicyError("Gateway mode does not accept client routing, credentials or model options.")
+        return {"api_base": _endpoint(os.getenv("STERION_GATEWAY_URL"), "gateway")}
     if not enterprise_mode_enabled():
         return kwargs
     approved = _load_policy()

@@ -429,3 +429,10 @@ The current local ceiling is not a centrally enforced organization policy. Live
 kernel verification on a suitable Linux runner is required before enterprise
 rollout. For the opt-in offline smoke test set `STERION_TEST_CGROUP_ROOT` to an
 administrator-delegated test subtree and run `pytest tests/environments/test_runtime.py`.
+
+## Centralized gateway mode (0.4.0)
+
+For the separate administrator-hosted gateway, see the
+[centralized model gateway guide](model_gateway.md). It adds central model
+allowlists, persistent estimated EUR spend, developer quotas and metadata-only
+accounting; it does not replace the existing local sandbox and approval gates.

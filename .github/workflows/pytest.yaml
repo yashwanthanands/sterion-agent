@@ -42,4 +42,5 @@ jobs:
         run: |
           sterion --help
           sterion-extra --help
+          sterion-gateway --help
           python -m sterion_agent --help

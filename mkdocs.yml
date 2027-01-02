@@ -80,6 +80,7 @@ nav:
       - "Environments": advanced/environments.md
       - "Sandbox acceptance": advanced/sandbox_acceptance.md
       - "Approved Java workflow": advanced/java_workflow.md
+      - "Centralized model gateway": advanced/model_gateway.md
       - "Java repository intelligence": advanced/java_repository_analysis.md
       - "Migration to Sterion": advanced/v2_migration.md
     - "FAQ": faq.md

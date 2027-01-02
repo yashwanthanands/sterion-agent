@@ -12,7 +12,7 @@ from pydantic import BaseModel
 from sterion_agent.exceptions import FormatError
 from sterion_agent.models import GLOBAL_MODEL_STATS
 from sterion_agent.models.budget import enforce_pricing_registry
-from sterion_agent.models.policy import enforce_request
+from sterion_agent.models.policy import enforce_adapter, enforce_request, gateway_required
 from sterion_agent.models.utils.actions_toolcall import (
     BASH_TOOL,
     format_toolcall_observation_messages,
@@ -65,6 +65,8 @@ class LitellmModel:
     """Extra API arguments for `query_text`. Tools stay declared (needed for tool call history), but cannot be called."""
 
     def __init__(self, *, config_class: Callable = LitellmModelConfig, **kwargs):
+        if gateway_required():
+            enforce_adapter(f"{type(self).__module__}.{type(self).__name__}")
         register_secrets(kwargs)
         self.config = config_class(**kwargs)
         enforce_request(self.config.model_name, self.config.model_kwargs)

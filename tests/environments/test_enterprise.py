@@ -1204,6 +1204,7 @@ def test_planned_java_workflow_offline(java_managed, monkeypatch, approve):
         "sterion-build maven verify",
         "echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT",
         "sterion-build detect",
+        'sterion-inspect {"view":"modules"}',
         propose,
         'sterion-file {"operation":"create","path":"Other.java","content":"class Other {}"}',
         edit("Original", "Broken"),
@@ -1251,6 +1252,7 @@ def test_planned_java_workflow_offline(java_managed, monkeypatch, approve):
     assert (source / "App.java").read_text() == "class Original {}"
     assert not env.root.exists() and not (source / "Other.java").exists()
     data = json.loads(trajectory.read_text())
+    assert "committed_baseline" in trajectory.read_text()
     if approve:
         assert result["exit_status"] == "Submitted"
         patch = Path(result["workspace_patch"]).read_text()
@@ -1262,5 +1264,34 @@ def test_planned_java_workflow_offline(java_managed, monkeypatch, approve):
         assert "outside the approved plan" in trajectory.read_text()
     else:
         assert result["exit_status"] == "WorkflowApprovalDenied" and "workspace_patch" not in result
-        assert run.call_count == 0 and transport.call_count == 5
+        assert run.call_count == 0 and transport.call_count == 6
         assert data["info"]["workflow"]["plan"] is None
+
+
+def test_workflow_inspection_requires_current_read_policy(java_managed, monkeypatch):
+    from sterion_agent.agents.workflow import WorkflowAgent
+    from sterion_agent.models.litellm_textbased_model import LitellmTextbasedModel
+
+    source, policy, run, _, _ = java_managed
+    model_policy = source.parent / "models.yaml"
+    model_policy.write_text("models: [{model_name: 'azure/example', api_base: 'https://example.openai.azure.com'}]")
+    monkeypatch.setenv("STERION_MODEL_POLICY_FILE", str(model_policy))
+    with EnterpriseEnvironment() as env:
+        agent = WorkflowAgent(
+            LitellmTextbasedModel(model_name="azure/example", cost_tracking="ignore_errors"),
+            env,
+            system_template="test",
+            instance_template="{{task}}",
+        )
+        action = {"command": 'sterion-inspect {"view":"paths"}'}
+        result = agent._execute_workflow_action(action)
+        assert result["returncode"] == 0 and "App.java" in result["output"]
+        assert agent._repository_index is not None
+        data = json.loads(policy.read_text())
+        data["file_operations"].remove("read")
+        policy.write_text(json.dumps(data))
+        with pytest.raises(CommandPolicyError, match="File operation is not approved"):
+            agent._execute_workflow_action(action)
+        assert "App.java" not in agent._additional_system_instructions()
+        assert (env.root / "App.java").read_text() == "class Original {}"
+        run.assert_not_called()

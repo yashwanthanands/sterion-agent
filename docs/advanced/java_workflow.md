@@ -1,6 +1,6 @@
-# Approved Java coding workflow (Phase 3.1)
+# Approved Java coding workflow (Phases 3.1–3.2)
 
-Sterion 0.3.0 introduces the opt-in `workflow` agent for Java and Spring Boot
+Sterion 0.3.0 introduced the opt-in `workflow` agent for Java and Spring Boot
 coding tasks. It layers a human-approved workflow over the existing enterprise
 workspace, file operations, offline build policy and review-only patch export.
 The existing default and interactive agents are unchanged.
@@ -27,9 +27,9 @@ any of those permissions. It cannot be used in non-enterprise mode.
 
 ## Lifecycle
 
-1. **Planning:** The agent receives a bounded initial inventory of safe tracked
-   paths and may read approved files or detect build descriptors. It may not
-   execute arbitrary commands, edit files, or start builds.
+1. **Planning:** The agent can request bounded Java repository intelligence
+   from the committed baseline, read approved files or detect build descriptors.
+   It may not execute arbitrary commands, edit files, or start builds.
 2. **Approval:** The model proposes a bounded JSON plan with a summary, steps,
    exact paths and one or more managed verification commands. The terminal
    displays the full plan and a SHA-256 identifier. Type `APPROVE` to approve
@@ -62,7 +62,7 @@ potentially confidential.
 
 ## Limits and acceptance
 
-This is a Phase 3.1 foundation, not a replacement for centrally enforced
+This is a Phase 3.1–3.2 foundation, not a replacement for centrally enforced
 enterprise governance. Existing agent modes remain available; administrators
 must use the workflow mode for this approval lifecycle. The plan gate restricts
 the action path, not the semantics of a proposed code change. A successful build
@@ -70,9 +70,9 @@ exit code does not prove the correctness or completeness of tests. Project
 scripts and dependencies can affect build results; inspect the patch and
 production/test changes independently.
 
-The initial inventory is bounded to the first 100 eligible paths (up to
-8,000 characters). Deeper repository inventory and module-aware planning,
-clarification/replanning, multi-phase review and centralized enforcement are
+Repository intelligence is paginated and statically inferred; refer to the
+[Java repository intelligence guide](java_repository_analysis.md).
+Clarification/replanning, multi-phase review and centralized enforcement are
 future improvements. This workflow does not add providers, credentials,
 network access, automated PR creation or live deployment.
 

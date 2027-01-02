@@ -1,6 +1,7 @@
 """Disposable committed Git snapshots and review-only patch export."""
 
 import hashlib
+import json
 import os
 import shutil
 import stat
@@ -155,11 +156,15 @@ class DisposableWorkspace:
         if self.closed or workspace_root() != self.source or not self.root.is_dir() or self.root.is_symlink():
             raise CommandPolicyError("Disposable workspace is closed or approved source changed.")
 
-    def export_patch(self) -> Path | None:
+    def export_patch(self, *, expected_manifest: dict | None = None, quality_report: dict | None = None) -> Path | None:
         self.validate()
         audit_event("workspace.review_requested", correlation=self.correlation)
         try:
             updated = _manifest(self.root)
+            if expected_manifest is not None and (
+                updated != expected_manifest or _manifest(self.baseline) != self.original
+            ):
+                raise CommandPolicyError("Reviewed workspace changed before export.")
             changed = {p for p in self.original.keys() | updated.keys() if self.original.get(p) != updated.get(p)}
             for path in changed:
                 _path_parts(path)  # Same protected paths as the controlled file interface.
@@ -188,6 +193,10 @@ class DisposableWorkspace:
                 "workspace",
                 codes=(1,),
             )
+            if expected_manifest is not None and (
+                _manifest(self.root) != expected_manifest or _manifest(self.baseline) != self.original
+            ):
+                raise CommandPolicyError("Reviewed workspace changed during export.")
             if not patch or len(patch) > _MAX_BYTES:
                 raise CommandPolicyError("Review patch exceeds export limits.")
             # Private, uniquely named review directory outside both source and sandbox.
@@ -199,6 +208,12 @@ class DisposableWorkspace:
                     file.write(patch)
                 (review / "base-commit.txt").write_text(self.commit + "\n", encoding="utf-8")
                 (review / "base-commit.txt").chmod(0o600)
+                if quality_report is not None:
+                    fd = os.open(
+                        review / "quality-review.json", os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600
+                    )
+                    with os.fdopen(fd, "w", encoding="utf-8") as file:
+                        json.dump(quality_report, file, indent=2, ensure_ascii=True)
                 audit_event("workspace.review_ready", correlation=self.correlation, changed_files=len(changed))
             except BaseException:
                 shutil.rmtree(review)

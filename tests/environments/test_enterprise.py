@@ -1216,6 +1216,10 @@ def test_planned_java_workflow_offline(java_managed, monkeypatch, approve):
         edit("Fixed", "Final"),
         "echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT",
         "sterion-build maven verify",
+        "echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT",  # Quality review is still missing.
+        'sterion-review {"criteria":[{"index":1,"status":"uncertain","evidence":"Need more evidence","paths":["App.java"]}],"findings":[]}',
+        "echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT",  # Uncertain criteria block submission.
+        'sterion-review {"criteria":[{"index":1,"status":"met","evidence":"Synthetic verification passed","paths":["App.java"]}],"findings":[]}',
         "echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT",
     ]
     responses = [
@@ -1247,7 +1251,7 @@ def test_planned_java_workflow_offline(java_managed, monkeypatch, approve):
         mode="yolo",
         context={"context_class": "full"},
         output_path=trajectory,
-        step_limit=20,
+        step_limit=25,
     )
     result = agent.run("Fix Java class")
     assert (source / "App.java").read_text() == "class Original {}"
@@ -1258,6 +1262,13 @@ def test_planned_java_workflow_offline(java_managed, monkeypatch, approve):
         assert result["exit_status"] == "Submitted"
         patch = Path(result["workspace_patch"]).read_text()
         assert "class Final" in patch and "out.class" not in patch and "Other.java" not in patch
+        report_path = Path(result["workspace_patch"]).with_name("quality-review.json")
+        report = json.loads(report_path.read_text())
+        assert report == data["info"]["workflow"]["quality_review"]
+        assert report["status"] == "passed" and report["unmet_or_uncertain_criteria"] == 0
+        assert report_path.stat().st_mode & 0o777 == 0o600
+        assert "passing quality review" in trajectory.read_text()
+        assert "uncertain" in trajectory.read_text()
         assert run.call_count == 4 and transport.call_count == len(commands)
         assert data["info"]["workflow"]["status"] == "review_requested"
         assert data["info"]["workflow"]["verified_commands"] == 1
@@ -1343,6 +1354,7 @@ def test_clarification_and_replan_offline(java_managed, monkeypatch, accept_repl
         submit,
         add_test,
         verify,
+        'sterion-review {"criteria":[{"index":1,"status":"met","evidence":"Synthetic behavior verified","paths":["App.java"]},{"index":2,"status":"met","evidence":"Synthetic test passed","paths":["AppTest.java"]}],"findings":[]}',
         submit,
     ]
     responses = [

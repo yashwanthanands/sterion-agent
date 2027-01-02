@@ -8,6 +8,14 @@ from dataclasses import dataclass
 from sterion_agent.agents.default import DefaultAgent
 from sterion_agent.agents.interactive import InteractiveAgent
 from sterion_agent.agents.java_analysis import INSPECT_PREFIX, JavaRepositoryIndex
+from sterion_agent.agents.quality_review import (
+    REVIEW_PREFIX,
+    changed_paths,
+    draft_digest,
+    parse_assessment,
+    review_draft,
+    review_observation,
+)
 from sterion_agent.environments.build import parse_build
 from sterion_agent.environments.files import FILE_PREFIX, _parse, _path_parts
 from sterion_agent.environments.policy import (
@@ -199,6 +207,7 @@ class WorkflowState:
         self.plan: CodingPlan | None = None
         self.verified: dict[tuple[str, ...], Manifest] = {}
         self.review_requested = False
+        self.quality_review: dict | None = None
         self.previous_plan_sha256: str | None = None
         self.touched_paths: set[str] = set()
         self.clarifications: list[dict[str, str]] = []
@@ -212,6 +221,7 @@ class WorkflowState:
             self.previous_plan_sha256 = self.plan.digest
         self.plan = None
         self.verified.clear()
+        self.quality_review = None
 
     def require_retained_paths(self, plan: CodingPlan, current: Manifest, original: Manifest) -> tuple[str, ...]:
         changed = {p for p in current.keys() | original.keys() if current.get(p) != original.get(p)}
@@ -237,19 +247,32 @@ class WorkflowState:
         if path not in self.require_plan().paths:
             raise CommandPolicyError("Edit path is outside the approved plan.")
         self.verified.clear()
+        self.quality_review = None
 
     def authorize_verify(self, argv: tuple[str, ...]):
         if argv not in {parse_command(command) for command in self.require_plan().verification}:
             raise CommandPolicyError("Build is outside the approved verification plan.")
         self.verified.pop(argv, None)
+        self.quality_review = None
 
-    def require_submission(self, current: Manifest, original: Manifest):
+    def require_verified_draft(self, current: Manifest, original: Manifest):
         plan = self.require_plan()
         changed = {p for p in current.keys() | original.keys() if current.get(p) != original.get(p)}
         if not changed or not changed <= set(plan.paths):
             raise CommandPolicyError("Submission needs actual changes confined to approved paths.")
         if any(self.verified.get(parse_command(command)) != current for command in plan.verification):
             raise CommandPolicyError("All approved verification commands must pass on the final draft.")
+
+    def require_submission(self, current: Manifest, original: Manifest):
+        self.require_verified_draft(current, original)
+        review = self.quality_review
+        if (
+            not review
+            or review["status"] != "passed"
+            or review["plan_sha256"] != self.require_plan().digest
+            or review["draft_sha256"] != draft_digest(current)
+        ):
+            raise CommandPolicyError("A passing quality review is required on the final verified draft.")
 
     def report(self) -> dict:
         return {
@@ -263,6 +286,7 @@ class WorkflowState:
             "revision_feedback": self.revision_feedback,
             "plan_requests": self.plan_requests,
             "approved_plans": self.approved_plans,
+            "quality_review": self.quality_review,
         }
 
 
@@ -310,8 +334,13 @@ class WorkflowAgent(InteractiveAgent):
             "relative project directory). Include production and test files as needed and every new directory. "
             "No mutation or verification before the human approves. After approval only use read-only inspection, "
             "controlled file actions (edits within approved paths), and approved verify commands; no other external commands. "
-            "Any edit invalidates previous verification. Fix failures and re-run all checks. Submit only with "
-            "echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT once all checks pass on the final draft. "
+            "Any edit, replan or new verification invalidates quality review. After all approved verify commands "
+            "pass, review the changed files and every acceptance criterion. Submit a sterion-review action with "
+            "JSON keys criteria (one item per approved criterion, 1-based index, status met/not_met/uncertain, "
+            "evidence text and 1–3 existing workspace-relative paths), findings (list of severity "
+            "critical/high/medium/low, changed path, summary). Do not include source snippets or credentials. "
+            "Fix blocking findings or unmet/uncertain criteria and re-run verification and review. "
+            "Submit only with echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT after a passing quality review. "
             "If requirements change or additional paths are needed, request clarification or propose a revised plan. "
             "Clarification or replacement revokes approval and prior verification. Include all already altered "
             "draft paths in a revised plan and wait for fresh approval before any further edits or verification. "
@@ -380,6 +409,44 @@ class WorkflowAgent(InteractiveAgent):
         self.workflow.approved_plans += 1
         return {"output": "Plan approved. Implement only the approved paths.", "returncode": 0, "exception_info": ""}
 
+    def _review(self, command: str) -> dict:
+        self.workflow.quality_review = None
+        file_operation_allowed("read")
+        current = _manifest(self.env.root)
+        original = self.env.workspace.original
+        self.workflow.require_verified_draft(current, original)
+        plan = self.workflow.require_plan()
+        assessment = parse_assessment(command, len(plan.acceptance_criteria), current, changed_paths(current, original))
+        report = review_draft(
+            root=self.env.root,
+            baseline=self.env.workspace.baseline,
+            current=current,
+            original=original,
+            plan_sha256=plan.digest,
+            assessment=assessment,
+            verification=list(plan.verification),
+        )
+        if _manifest(self.env.root) != current:
+            raise CommandPolicyError("Draft changed during quality review.")
+        self.workflow.quality_review = report
+        audit_event(
+            "workflow.quality_review",
+            outcome=report["status"],
+            finding_counts=report["finding_counts"],
+            unmet_or_uncertain_criteria=report["unmet_or_uncertain_criteria"],
+        )
+        return {
+            "output": review_observation(report),
+            "returncode": 0 if report["status"] == "passed" else 1,
+            "exception_info": "",
+        }
+
+    def _export_workspace_patch(self):
+        file_operation_allowed("read")
+        current = _manifest(self.env.root)
+        self.workflow.require_submission(current, self.env.workspace.original)
+        return self.env.workspace.export_patch(expected_manifest=current, quality_report=self.workflow.quality_review)
+
     def _execute_workflow_action(self, action: dict) -> dict:
         self.env.workspace.validate()
         command = action.get("command", "")
@@ -394,6 +461,8 @@ class WorkflowAgent(InteractiveAgent):
             return {"output": output, "returncode": 0, "exception_info": ""}
         if command.startswith(CLARIFY_PREFIX):
             return self._clarify(command)
+        if command.startswith(REVIEW_PREFIX):
+            return self._review(command)
         if command.startswith(PLAN_PREFIX):
             return self._plan(command)
         if command.startswith(FILE_PREFIX):
@@ -417,6 +486,7 @@ class WorkflowAgent(InteractiveAgent):
             audit_event("workflow.verification", outcome="passed" if argv in self.workflow.verified else "failed")
             return result
         if argv == SUBMIT:
+            file_operation_allowed("read")
             self.workflow.require_submission(_manifest(self.env.root), self.env.workspace.original)
             try:
                 return self.env.execute(action)

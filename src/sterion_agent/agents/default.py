@@ -122,7 +122,7 @@ class DefaultAgent:
             result = self._run(task, **kwargs)
             if result.get("exit_status") == "Submitted":
                 try:
-                    patch = self.env.workspace.export_patch()
+                    patch = self._export_workspace_patch()
                 except CommandPolicyError:
                     result.update(exit_status="WorkspaceReviewDenied", submission="")
                     self.save(self.config.output_path)
@@ -132,6 +132,9 @@ class DefaultAgent:
                     result["workspace_base_commit"] = self.env.workspace.commit
                     self.save(self.config.output_path)
             return result
+
+    def _export_workspace_patch(self):
+        return self.env.workspace.export_patch()
 
     def _additional_system_instructions(self) -> str:
         return ""

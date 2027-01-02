@@ -63,15 +63,15 @@ def test_workflow_approval_scope_and_fresh_validation():
     with pytest.raises(CommandPolicyError, match="outside"):
         state.authorize_verify(("sterion-build", "gradle", "verify"))
     with pytest.raises(CommandPolicyError, match="must pass"):
-        state.require_submission(draft, original)
+        state.require_verified_draft(draft, original)
     state.verified[command] = draft
-    state.require_submission(draft, original)
+    state.require_verified_draft(draft, original)
     with pytest.raises(CommandPolicyError, match="confined"):
-        state.require_submission(draft | {"pom.xml": ("changed", False)}, original)
+        state.require_verified_draft(draft | {"pom.xml": ("changed", False)}, original)
     with pytest.raises(CommandPolicyError, match="actual changes"):
-        state.require_submission(original, original)
+        state.require_verified_draft(original, original)
     with pytest.raises(CommandPolicyError, match="must pass"):
-        state.require_submission({"src/App.java": ("newer", False)}, original)
+        state.require_verified_draft({"src/App.java": ("newer", False)}, original)
     state.authorize_edit("src/App.java")
     assert state.verified == {}
     state.verified[command] = draft
@@ -147,3 +147,32 @@ def test_replan_clears_approval_and_retains_modified_paths():
         state.require_retained_paths(plan(), current, original)
     revised = plan(paths=["src/App.java", "src/new", "src/AppTest.java"])
     assert state.require_retained_paths(revised, current, original) == ("src/App.java", "src/new")
+
+
+def test_quality_review_required_and_invalidated():
+    from sterion_agent.agents.quality_review import draft_digest
+
+    state = WorkflowState()
+    state.plan = plan()
+    original = {"src/App.java": ("old", False)}
+    draft = {"src/App.java": ("new", False)}
+    command = parse_command(BASE["verification"][0])
+    state.verified[command] = draft
+    with pytest.raises(CommandPolicyError, match="passing quality review"):
+        state.require_submission(draft, original)
+    state.quality_review = {"status": "blocked", "plan_sha256": state.plan.digest, "draft_sha256": draft_digest(draft)}
+    with pytest.raises(CommandPolicyError, match="passing quality review"):
+        state.require_submission(draft, original)
+    state.quality_review["status"] = "passed"
+    state.require_submission(draft, original)
+    state.quality_review["draft_sha256"] = draft_digest(original)
+    with pytest.raises(CommandPolicyError, match="passing quality review"):
+        state.require_submission(draft, original)
+    state.authorize_verify(command)
+    assert state.quality_review is None
+    state.quality_review = {"status": "passed"}
+    state.authorize_edit("src/App.java")
+    assert state.quality_review is None
+    state.quality_review = {"status": "passed"}
+    state.suspend_plan()
+    assert state.quality_review is None

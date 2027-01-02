@@ -1,4 +1,4 @@
-# Approved Java coding workflow (Phases 3.1–3.3)
+# Approved Java coding workflow (Phases 3.1–3.4)
 
 Sterion 0.3.0 introduced the opt-in `workflow` agent for Java and Spring Boot
 coding tasks. It layers a human-approved workflow over the existing enterprise
@@ -49,8 +49,9 @@ any of those permissions. It cannot be used in non-enterprise mode.
    result is associated with a manifest of the exact draft.
 5. **Review:** Submission is allowed only if the draft has modifications
    confined to approved paths and all approved verification commands passed on
-   that exact draft. Existing export checks must still pass. The agent returns
-   a review patch; the original checkout is not modified, committed or pushed.
+   that exact draft. A passing structured quality review of that verified draft
+   is also required. Existing export checks must still pass. The agent returns
+   a review patch and quality report; the original checkout is not modified, committed or pushed.
 
 The model communicates using its existing tool interface. For example, a plan
 action (not a shell command) may be:
@@ -106,9 +107,49 @@ Exceeding an interaction limit stops the session and discards the draft;
 existing model and command limits remain in force. Audit events record
 counts, plan identifiers and outcomes, not question/answer text or feedback.
 
+## Automated quality gate (0.3.3)
+
+After all approved verification commands pass, the model must assess every
+approved criterion and report any findings using the reserved action:
+
+```text
+sterion-review {"criteria":[{"index":1,"status":"met","evidence":"Describe the observed validation result","paths":["src/main/java/example/Service.java","src/test/java/example/ServiceTest.java"]}],"findings":[]}
+```
+
+This is not a shell command. Criterion indices start at 1; statuses are
+`met`, `not_met`, or `uncertain`. Evidence must be metadata-only, with paths
+in the current draft. Findings have a severity (`critical`, `high`, `medium`,
+`low`), an affected changed-file path and a short summary. Missing, duplicate,
+invalid or potentially sensitive assessments are rejected. Any unmet or
+uncertain criterion or critical/high finding blocks submission.
+
+Independent static heuristics inspect the full changed files in the draft
+and check both baseline and draft for recognized secrets (including deleted
+lines and patch context). They also check for unresolved conflict markers,
+disabled Java tests and literal Maven/Gradle test bypass settings. Direct
+console logging, stack traces, empty catch blocks and missing conventional
+test changes are advisory, as are TODO/FIXME markers. Findings never include
+matched source snippets or credential values. Unscannable files or more than
+30 changed files block review. Since the full changed file is scanned,
+pre-existing findings can block an otherwise valid change; removal of
+baseline credentials requires separate manual remediation. Redaction and
+these pattern checks are best-effort and may miss issues or report false
+positives.
+
+The review is bound to the approved plan and exact draft manifest by SHA-256.
+An edit, verification attempt or plan revision invalidates the result. Fix
+blocking issues, rerun the approved builds and request a new review; the
+read policy must continue to permit inspection. The passing report is saved
+as `quality-review.json` next to `changes.patch` in the private review
+directory, and workflow state includes the review report. Audit events
+contain outcome and counts, not source or evidence. The report is advisory
+for human review, not independent acceptance-test proof, comprehensive
+security scanning or test coverage certification. No automated commit, push
+or patch application is authorized.
+
 ## Limits and acceptance
 
-This is a Phase 3.1–3.3 foundation, not a replacement for centrally enforced
+This is a Phase 3.1–3.4 foundation, not a replacement for centrally enforced
 enterprise governance. Existing agent modes remain available; administrators
 must use the workflow mode for this approval lifecycle. The plan gate restricts
 the action path, not the semantics of a proposed code change. A successful build
@@ -118,13 +159,13 @@ production/test changes independently.
 
 Repository intelligence is paginated and statically inferred; refer to the
 [Java repository intelligence guide](java_repository_analysis.md).
-Automated code review, quality checks and centralized enforcement are
+Centralized enforcement and independent security/quality tooling are
 future improvements. This workflow does not add providers, credentials,
 network access, automated PR creation or live deployment.
 
 Offline tests exercise the planning gate, clarification, interactive revision,
-scope restrictions, cancellation, stale-verification prevention and review
-export using a simulated model and
+scope restrictions, cancellation, stale-verification prevention, quality
+gating and review export using a simulated model and
 sandbox; they do not certify live kernel isolation or real Java builds.
 [Phase 2.6.6 acceptance](sandbox_acceptance.md) remains a release gate for
 enterprise deployment.

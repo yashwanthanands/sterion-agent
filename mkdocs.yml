@@ -78,6 +78,7 @@ nav:
       - "Understanding the agent": advanced/control_flow.md
       - "Subclassing and more": advanced/cookbook.md
       - "Environments": advanced/environments.md
+      - "Sandbox acceptance": advanced/sandbox_acceptance.md
       - "Migration to Sterion": advanced/v2_migration.md
     - "FAQ": faq.md
     - "Contributing": contributing.md

@@ -205,6 +205,9 @@ class DefaultAgent:
         """Query the LM, execute actions."""
         return self.execute_actions(self.query())
 
+    def _query_messages(self) -> list[dict]:
+        return self.context(self)
+
     def query(self) -> dict:
         """Query the model and return model messages. Override to add hooks."""
         if 0 < self.config.step_limit <= self.n_calls or 0 < self.config.cost_limit <= self.cost:
@@ -224,7 +227,7 @@ class DefaultAgent:
                 }
             )
         self.n_calls += 1
-        message = self.model.query(self.context(self))
+        message = self.model.query(self._query_messages())
         self.cost += message.get("extra", {}).get("cost", 0.0)
         self.add_messages(message)
         return message

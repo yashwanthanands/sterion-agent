@@ -12,6 +12,7 @@ BASE = {
     "steps": ["Edit source", "Verify"],
     "paths": ["src/App.java", "src/AppTest.java"],
     "verification": ["sterion-build maven verify"],
+    "acceptance_criteria": ["Application compiles and tests pass"],
 }
 
 
@@ -31,6 +32,8 @@ def plan(**changes):
         {"verification": ["sterion-build maven verify", "sterion-build maven 'verify'"]},
         {"summary": "bad\ntext"},
         {"steps": []},
+        {"acceptance_criteria": []},
+        {"acceptance_criteria": ["bad\ncriterion"]},
     ],
 )
 def test_invalid_plan(changes):
@@ -96,3 +99,51 @@ def test_exact_interactive_approval(monkeypatch, answer, approved):
 def test_noninteractive_approval_denied(monkeypatch):
     monkeypatch.setattr("sys.stdin", io.StringIO("APPROVE\n"))
     assert not request_plan_approval(plan())
+
+
+@pytest.mark.parametrize("questions", [[], ["x"] * 4, ["same", "same"], ["bad\nquestion"], [42], ["x" * 301]])
+def test_invalid_clarification(questions):
+    from sterion_agent.agents.workflow import parse_clarification
+
+    with pytest.raises(CommandPolicyError):
+        parse_clarification("sterion-clarify " + json.dumps({"questions": questions}))
+
+
+def test_clarification_answers_and_revision_input(monkeypatch):
+    from sterion_agent.agents.workflow import PlanRevision, parse_clarification, request_clarification
+
+    questions = parse_clarification('sterion-clarify {"questions":["What should happen?","How to test?"]}')
+    terminal = Terminal()
+    monkeypatch.setattr("sys.stdin", Terminal("Return 400\nUse unit tests\nREVISE: Include edge cases\n"))
+    monkeypatch.setattr("sys.stderr", terminal)
+    assert request_clarification(questions) == ("Return 400", "Use unit tests")
+    assert request_plan_approval(plan()) == PlanRevision("Include edge cases")
+    assert "What should happen?" in terminal.getvalue()
+
+
+@pytest.mark.parametrize("answer", ["", "\n", "CANCEL\n", "x" * 601 + "\n", "password: synthetic-unsafe-value\n"])
+def test_clarification_fails_closed(monkeypatch, answer):
+    from sterion_agent.agents.workflow import request_clarification
+
+    monkeypatch.setattr("sys.stdin", Terminal(answer))
+    monkeypatch.setattr("sys.stderr", Terminal())
+    assert request_clarification(("What response?",)) is None
+
+
+def test_replan_clears_approval_and_retains_modified_paths():
+    state = WorkflowState()
+    state.plan = plan()
+    prior = state.plan.digest
+    state.touched_paths.add("src/new")
+    original = {"src/App.java": ("old", False)}
+    current = {"src/App.java": ("new", False)}
+    state.verified[parse_command(BASE["verification"][0])] = current
+    state.suspend_plan()
+    assert state.previous_plan_sha256 == prior
+    assert state.plan is None and not state.verified
+    with pytest.raises(CommandPolicyError, match="human-approved"):
+        state.authorize_edit("src/App.java")
+    with pytest.raises(CommandPolicyError, match="previously altered"):
+        state.require_retained_paths(plan(), current, original)
+    revised = plan(paths=["src/App.java", "src/new", "src/AppTest.java"])
+    assert state.require_retained_paths(revised, current, original) == ("src/App.java", "src/new")

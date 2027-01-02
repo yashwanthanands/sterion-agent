@@ -12,7 +12,7 @@ Sterion uses the `sterion-agent-1.1` trajectory identifier and `sterion_version`
 
     Use the [inspector](inspector.md) to browse trajectory files interactively.
 
-Trajectory files contain the agent run history, including messages, configuration, and metadata. Sterion 0.3.1 replaces recognised credential fields and known credential values with `[REDACTED]`, including common Spring Boot configuration formats, JDBC URLs, PEM private keys and common encodings of known values. Prompt-bearing fields are also sanitized before model transport; provider authentication options are not rewritten. This is not complete data-loss prevention: do not share full trajectories or assume that confidential code, unknown or encoded secrets have been removed.
+Trajectory files contain the agent run history, including messages, configuration, and metadata. Sterion 0.3.2 replaces recognised credential fields and known credential values with `[REDACTED]`, including common Spring Boot configuration formats, JDBC URLs, PEM private keys and common encodings of known values. Prompt-bearing fields are also sanitized before model transport; provider authentication options are not rewritten. This is not complete data-loss prevention: do not share full trajectories or assume that confidential code, unknown or encoded secrets have been removed.
 
 ### Structure
 
@@ -31,7 +31,7 @@ Trajectory files contain the agent run history, including messages, configuratio
       "environment": { ... },  // environment configuration
       "environment_type": "sterion_agent.environments.local.LocalEnvironment"
     },
-    "sterion_version": "0.3.1",  // version of Sterion used
+    "sterion_version": "0.3.2",  // version of Sterion used
     "exit_status": "Submitted",  // final status (Submitted, LimitsExceeded, etc.)
     "submission": "..."  // final output/patch submitted by the agent (if any)
   },

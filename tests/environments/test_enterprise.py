@@ -1197,6 +1197,7 @@ def test_planned_java_workflow_offline(java_managed, monkeypatch, approve):
             "steps": ["Edit class", "Run verification"],
             "paths": ["App.java"],
             "verification": ["sterion-build maven verify"],
+            "acceptance_criteria": ["Java verification succeeds"],
         }
     )
     commands = [
@@ -1294,4 +1295,147 @@ def test_workflow_inspection_requires_current_read_policy(java_managed, monkeypa
             agent._execute_workflow_action(action)
         assert "App.java" not in agent._additional_system_instructions()
         assert (env.root / "App.java").read_text() == "class Original {}"
+        run.assert_not_called()
+
+
+@pytest.mark.parametrize("accept_replan", [True, False])
+def test_clarification_and_replan_offline(java_managed, monkeypatch, accept_replan):
+    import io
+
+    import litellm
+
+    from sterion_agent.agents.workflow import WorkflowAgent
+    from sterion_agent.models.litellm_textbased_model import LitellmTextbasedModel
+
+    source, _, run, _, _ = java_managed
+    model_policy = source.parent / "models.yaml"
+    model_policy.write_text("models: [{model_name: 'azure/example', api_base: 'https://example.openai.azure.com'}]")
+    monkeypatch.setenv("STERION_MODEL_POLICY_FILE", str(model_policy))
+
+    def proposal(paths, criteria):
+        return "sterion-plan " + json.dumps(
+            {
+                "summary": "Update Java implementation",
+                "steps": ["Edit Java", "Verify"],
+                "paths": paths,
+                "verification": ["sterion-build maven verify"],
+                "acceptance_criteria": criteria,
+            }
+        )
+
+    edit = 'sterion-file {"operation":"replace","path":"App.java","old_text":"Original","new_text":"Fixed"}'
+    add_test = 'sterion-file {"operation":"create","path":"AppTest.java","content":"class AppTest {}"}'
+    verify = "sterion-build maven verify"
+    submit = "echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT"
+    commands = [
+        'sterion-clarify {"questions":["What should be fixed?"]}',
+        proposal(["App.java"], ["Compiles"]),
+        edit,  # REVISE response did not grant approval.
+        proposal(["App.java"], ["Compiles", "Handles invalid input"]),
+        edit,
+        verify,
+        'sterion-clarify {"questions":["Should a test class be added?"]}',
+        add_test,
+        verify,
+        submit,  # Previous approval and passed verification revoked.
+        proposal(["AppTest.java"], ["Test passes"]),  # Cannot omit the already edited App.java.
+        proposal(["App.java", "AppTest.java"], ["Handles invalid input", "Test passes"]),
+        submit,
+        add_test,
+        verify,
+        submit,
+    ]
+    responses = [
+        litellm.ModelResponse(choices=[{"message": {"content": f"```sterion_bash_command\n{command}\n```"}}])
+        for command in commands
+    ]
+    transport = Mock(side_effect=responses)
+    monkeypatch.setattr(litellm, "completion", transport)
+
+    class Terminal(io.StringIO):
+        def isatty(self):
+            return True
+
+    # Exercise the actual clarification/review prompts with synthetic developer input.
+    terminal = Terminal()
+    monkeypatch.setattr(
+        "sys.stdin",
+        Terminal(
+            "Reject invalid input\nREVISE: Include the failure behavior\n"
+            "APPROVE\nAdd a test class\n" + ("APPROVE\n" if accept_replan else "CANCEL\n")
+        ),
+    )
+    monkeypatch.setattr("sys.stderr", terminal)
+
+    def sandbox_result(argv, **kwargs):
+        if argv[-1] == "COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT":
+            return subprocess.CompletedProcess(argv, 0, stdout="COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT\nDone")
+        tree = Path(argv[argv.index("/workspace") - 1])
+        assert "class Fixed" in (tree / "App.java").read_text()
+        return subprocess.CompletedProcess(argv, 0, stdout="Synthetic verification passed")
+
+    run.side_effect = sandbox_result
+    env = EnterpriseEnvironment()
+    trajectory = source.parent / "replanned-run.json"
+    agent = WorkflowAgent(
+        LitellmTextbasedModel(model_name="azure/example", cost_tracking="ignore_errors"),
+        env,
+        system_template="test",
+        instance_template="{{task}}",
+        mode="yolo",
+        context={"context_class": "full"},
+        output_path=trajectory,
+        step_limit=20,
+    )
+    result = agent.run("Update validation")
+    data = json.loads(trajectory.read_text())["info"]["workflow"]
+    assert data["clarification_rounds"] == 2 and data["plan_requests"] == 3
+    assert data["revision_feedback"] == ["Include the failure behavior"]
+    assert data["clarifications"][1]["answer"] == "Add a test class"
+    assert "Previous approval revoked:" in terminal.getvalue()
+    assert "previously altered draft paths" in trajectory.read_text()
+    assert (source / "App.java").read_text() == "class Original {}"
+    assert not (source / "AppTest.java").exists() and not env.root.exists()
+    assert "Reject invalid input" in str(transport.call_args_list[-1].kwargs["messages"][2])
+    if accept_replan:
+        assert result["exit_status"] == "Submitted"
+        assert data["approved_plans"] == 2 and data["verified_commands"] == 1
+        patch = Path(result["workspace_patch"]).read_text()
+        assert "class Fixed" in patch and "AppTest.java" in patch
+        assert run.call_count == 3 and transport.call_count == len(commands)
+    else:
+        assert result["exit_status"] == "WorkflowApprovalDenied" and "workspace_patch" not in result
+        assert data["approved_plans"] == 1 and data["plan"] is None and data["verified_commands"] == 0
+        assert run.call_count == 1 and transport.call_count == 12
+
+
+def test_workflow_interaction_limits_revoke_approval(java_managed, monkeypatch):
+    from sterion_agent.agents.workflow import MAX_CLARIFICATION_ROUNDS, MAX_PLAN_REQUESTS, CodingPlan, WorkflowAgent
+    from sterion_agent.exceptions import InterruptAgentFlow
+    from sterion_agent.models.litellm_textbased_model import LitellmTextbasedModel
+
+    source, _, run, _, _ = java_managed
+    model_policy = source.parent / "models.yaml"
+    model_policy.write_text("models: [{model_name: 'azure/example', api_base: 'https://example.openai.azure.com'}]")
+    monkeypatch.setenv("STERION_MODEL_POLICY_FILE", str(model_policy))
+    propose = 'sterion-plan {"summary":"Fix","steps":["Edit"],"paths":["App.java"],"verification":["sterion-build maven verify"],"acceptance_criteria":["Compiles"]}'
+    with EnterpriseEnvironment() as env:
+        agent = WorkflowAgent(
+            LitellmTextbasedModel(model_name="azure/example", cost_tracking="ignore_errors"),
+            env,
+            system_template="test",
+            instance_template="{{task}}",
+        )
+        agent.workflow.plan = CodingPlan.parse(propose)
+        agent.workflow.clarification_rounds = MAX_CLARIFICATION_ROUNDS
+        with pytest.raises(InterruptAgentFlow) as error:
+            agent._execute_workflow_action({"command": 'sterion-clarify {"questions":["What else?"]}'})
+        assert error.value.messages[0]["extra"]["exit_status"] == "WorkflowClarificationLimit"
+        assert agent.workflow.plan is None
+        agent.workflow.plan = CodingPlan.parse(propose)
+        agent.workflow.plan_requests = MAX_PLAN_REQUESTS
+        with pytest.raises(InterruptAgentFlow) as error:
+            agent._execute_workflow_action({"command": propose})
+        assert error.value.messages[0]["extra"]["exit_status"] == "WorkflowPlanLimit"
+        assert agent.workflow.plan is None
         run.assert_not_called()

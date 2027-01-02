@@ -11,6 +11,7 @@ from sterion_agent.utils.audit import audit_event
 _AGENT_MAPPING = {
     "default": "sterion_agent.agents.default.DefaultAgent",
     "interactive": "sterion_agent.agents.interactive.InteractiveAgent",
+    "workflow": "sterion_agent.agents.workflow.WorkflowAgent",
 }
 
 

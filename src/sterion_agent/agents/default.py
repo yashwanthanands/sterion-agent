@@ -133,6 +133,9 @@ class DefaultAgent:
                     self.save(self.config.output_path)
             return result
 
+    def _additional_system_instructions(self) -> str:
+        return ""
+
     def _run(self, task: str, **kwargs) -> dict:
         enforce_model_instance(self.model)
         enforce_environment_instance(self.env)
@@ -165,7 +168,7 @@ class DefaultAgent:
                 "Finish with the approved command echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT."
             )
         self.add_messages(
-            self.model.format_message(role="system", content=system_prompt),
+            self.model.format_message(role="system", content=system_prompt + self._additional_system_instructions()),
             self.model.format_message(role="user", content=self._render_template(self.config.instance_template)),
         )
         while True:

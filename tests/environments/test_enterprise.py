@@ -1172,3 +1172,95 @@ def test_build_module_path_and_revoked_policy(java_managed, monkeypatch):
         assert env.execute({"command": "sterion-build maven test services/orders"})["returncode"] == 0
         argv = run.call_args.args[0]
         assert argv[argv.index("--chdir") + 1] == "/workspace/services/orders"
+
+
+@pytest.mark.parametrize("approve", [True, False])
+def test_planned_java_workflow_offline(java_managed, monkeypatch, approve):
+    import litellm
+
+    from sterion_agent.agents.workflow import WorkflowAgent
+    from sterion_agent.models.litellm_textbased_model import LitellmTextbasedModel
+
+    source, _, run, _, _ = java_managed
+    model_policy = source.parent / "models.yaml"
+    model_policy.write_text("models: [{model_name: 'azure/example', api_base: 'https://example.openai.azure.com'}]")
+    monkeypatch.setenv("STERION_MODEL_POLICY_FILE", str(model_policy))
+
+    def edit(old, new):
+        return "sterion-file " + json.dumps(
+            {"operation": "replace", "path": "App.java", "old_text": old, "new_text": new}
+        )
+
+    propose = "sterion-plan " + json.dumps(
+        {
+            "summary": "Fix Java class",
+            "steps": ["Edit class", "Run verification"],
+            "paths": ["App.java"],
+            "verification": ["sterion-build maven verify"],
+        }
+    )
+    commands = [
+        edit("Original", "Unapproved"),
+        "sterion-build maven verify",
+        "echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT",
+        "sterion-build detect",
+        propose,
+        'sterion-file {"operation":"create","path":"Other.java","content":"class Other {}"}',
+        edit("Original", "Broken"),
+        "sterion-build maven verify",
+        "echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT",
+        edit("Broken", "Fixed"),
+        "sterion-build maven verify",
+        edit("Fixed", "Final"),
+        "echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT",
+        "sterion-build maven verify",
+        "echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT",
+    ]
+    responses = [
+        litellm.ModelResponse(choices=[{"message": {"content": f"```sterion_bash_command\n{command}\n```"}}])
+        for command in commands
+    ]
+    transport = Mock(side_effect=responses)
+    monkeypatch.setattr(litellm, "completion", transport)
+    # Simulate the human decision and unavailable sandbox only; the actual workflow and file operations run.
+    monkeypatch.setattr("sterion_agent.agents.workflow.request_plan_approval", lambda plan: approve)
+
+    def build_result(argv, **kwargs):
+        if argv[-1] == "COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT":
+            return subprocess.CompletedProcess(argv, 0, stdout="COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT\nDone")
+        tree = Path(argv[argv.index("/workspace") - 1])
+        content = (tree / "App.java").read_text()
+        assert "Unapproved" not in content and not (tree / "Other.java").exists()
+        (tree / "out.class").write_bytes(b"\0artifact")
+        return subprocess.CompletedProcess(argv, int("Broken" in content), stdout="Synthetic build result")
+
+    run.side_effect = build_result
+    env = EnterpriseEnvironment()
+    trajectory = source.parent / "planned-run.json"
+    agent = WorkflowAgent(
+        LitellmTextbasedModel(model_name="azure/example", cost_tracking="ignore_errors"),
+        env,
+        system_template="test",
+        instance_template="{{task}}",
+        mode="yolo",
+        context={"context_class": "full"},
+        output_path=trajectory,
+        step_limit=20,
+    )
+    result = agent.run("Fix Java class")
+    assert (source / "App.java").read_text() == "class Original {}"
+    assert not env.root.exists() and not (source / "Other.java").exists()
+    data = json.loads(trajectory.read_text())
+    if approve:
+        assert result["exit_status"] == "Submitted"
+        patch = Path(result["workspace_patch"]).read_text()
+        assert "class Final" in patch and "out.class" not in patch and "Other.java" not in patch
+        assert run.call_count == 4 and transport.call_count == len(commands)
+        assert data["info"]["workflow"]["status"] == "review_requested"
+        assert data["info"]["workflow"]["verified_commands"] == 1
+        assert "must pass on the final draft" in trajectory.read_text()
+        assert "outside the approved plan" in trajectory.read_text()
+    else:
+        assert result["exit_status"] == "WorkflowApprovalDenied" and "workspace_patch" not in result
+        assert run.call_count == 0 and transport.call_count == 5
+        assert data["info"]["workflow"]["plan"] is None
